@@ -1,73 +1,184 @@
-# React + TypeScript + Vite
+# TestOps Workspace MVP
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재는 백엔드 없이 mock data만 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
 
-Currently, two official plugins are available:
+제품 방향성과 차별화 전략, Roadmap은 [docs/product-plan.md](docs/product-plan.md)를 참고하세요.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 현재 구현된 기능
 
-## React Compiler
+- 워크스페이스 목록 및 선택
+- 워크스페이스 내부 프로젝트 목록
+- 프로젝트 기준 Dashboard
+- Command Center 기반 QA 액션 큐
+- 테스트 케이스 목록, 필터, 상세 화면
+- 테스트 실행 목록, 실행 결과 상세 화면
+- 결함 목록, 필터, 상세 화면
+- 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션 통합 검색
+- mock data 기반 테스트 자산 관계 표현
+- Zustand 기반 현재 워크스페이스/프로젝트/검색어 상태 관리
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+아직 생성, 수정, 삭제 버튼은 실제 데이터 변경을 수행하지 않습니다. 현재는 화면 흐름과 정보 구조를 검증하는 MVP입니다.
 
-## Expanding the ESLint configuration
+## 주요 화면
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### Workspace
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+`/workspaces`
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+워크스페이스를 선택하는 진입 화면입니다. 현재 mock data에는 `QA Platform`, `Commerce Lab` 워크스페이스가 포함되어 있습니다.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Projects
+
+`/w/:workspaceId/projects`
+
+선택한 워크스페이스의 프로젝트 목록을 보여줍니다. 프로젝트별 키, 상태, 테스트 케이스 수, 테스트 실행 수를 확인할 수 있습니다.
+
+### Dashboard
+
+`/w/:workspaceId/dashboard`  
+`/w/:workspaceId/projects/:projectId/dashboard`
+
+전체 테스트 지표와 추세를 확인하는 화면입니다. 테스트 케이스 수, 테스트 실행 수, 결함 수, Pass rate, 실행 결과 차트, 최근 활동을 보여줍니다.
+
+### Command Center
+
+`/w/:workspaceId/command-center`  
+`/w/:workspaceId/projects/:projectId/command-center`
+
+오늘 처리해야 할 QA 액션과 품질 리스크를 보는 운영 중심 화면입니다.
+
+현재 표시하는 정보:
+
+- 오늘의 QA 액션 큐
+- 실패 또는 차단된 테스트 실행 결과
+- 재테스트가 필요한 결함
+- 담당자별 액션 요약
+- 릴리즈 차단 리스크
+
+### Test Cases
+
+`/w/:workspaceId/projects/:projectId/test-cases`  
+`/w/:workspaceId/projects/:projectId/test-cases/:caseId`
+
+테스트 케이스 목록과 상세 화면입니다. 상태, 우선순위, 태그, 작성자, 업데이트 일시를 확인할 수 있습니다. 상세 화면에서는 사전조건과 테스트 절차, 기대결과를 볼 수 있습니다.
+
+### Test Runs
+
+`/w/:workspaceId/projects/:projectId/test-runs`  
+`/w/:workspaceId/projects/:projectId/test-runs/:runId`
+
+테스트 실행 세션과 실행 결과를 확인합니다. 실행 결과는 `passed`, `failed`, `blocked`, `untested` 상태를 기준으로 표시됩니다. 일부 실행 결과에는 `triageStatus`, `blockedReason`이 포함됩니다.
+
+### Defects
+
+`/w/:workspaceId/projects/:projectId/defects`  
+`/w/:workspaceId/projects/:projectId/defects/:defectId`
+
+결함 목록과 상세 화면입니다. 상태, 심각도, 우선순위, 담당자, 연결된 테스트 케이스를 확인할 수 있습니다. 일부 결함에는 `releaseBlocking`, `retestStatus`가 포함됩니다.
+
+### Search
+
+`/w/:workspaceId/search`
+
+워크스페이스 안의 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션을 통합 검색합니다.
+
+## 데이터 저장 방식
+
+현재는 DB 저장이 없습니다.
+
+- 데이터는 `src/data/mockData.ts`에 정적 mock data로 정의되어 있습니다.
+- 앱 상태 일부는 Zustand store에서 관리합니다.
+- 현재 워크스페이스, 프로젝트, 검색어는 프론트엔드 상태입니다.
+- 백엔드 API, DB, 인증, 권한은 아직 구현되지 않았습니다.
+
+## 기술스택
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- React Router
+- Zustand
+- Lucide React
+- Recharts
+- clsx
+- tailwind-merge
+
+## 폴더 구조
+
+```text
+src/
+  app/
+    router.tsx          # 라우트 정의
+    store.ts            # 전역 UI 상태
+
+  components/
+    navigation/         # 워크스페이스 바, 사이드바, 탑바
+    ui/                 # Button, Badge, Input 등 공통 UI
+
+  data/
+    mockData.ts         # 현재 MVP의 mock data
+
+  features/
+    command-center/     # QA 액션/운영 화면 타입과 계산 로직
+    dashboard/          # 대시보드 지표 계산
+    defects/            # 결함 타입
+    projects/           # 프로젝트 타입
+    search/             # 통합 검색 인덱스
+    test-cases/         # 테스트 케이스 타입
+    test-runs/          # 테스트 실행 타입
+    workspaces/         # 워크스페이스 타입
+
+  hooks/
+    useCurrentProject.ts
+    useCurrentWorkspace.ts
+
+  layouts/
+    AppLayout.tsx       # 앱 기본 레이아웃
+
+  lib/
+    cn.ts               # className 병합 유틸
+    format.ts           # 날짜/사용자명 포맷 유틸
+
+  pages/
+    CommandCenterPage.tsx
+    DashboardPage.tsx
+    ProjectsPage.tsx
+    TestCasesPage.tsx
+    TestCaseDetailPage.tsx
+    TestRunsPage.tsx
+    TestRunDetailPage.tsx
+    DefectsPage.tsx
+    DefectDetailPage.tsx
+    SearchPage.tsx
+    WorkspaceSelectPage.tsx
+
+  types/
+    common.ts           # 공통 타입
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## 실행 방법
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+의존성 설치:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+```
+
+개발 서버 실행:
+
+```bash
+npm run dev
+```
+
+프로덕션 빌드:
+
+```bash
+npm run build
+```
+
+린트 실행:
+
+```bash
+npm run lint
 ```
