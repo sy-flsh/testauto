@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '../layouts/AppLayout'
+import { CommandCenterPage } from '../pages/CommandCenterPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { DefectDetailPage } from '../pages/DefectDetailPage'
 import { DefectsPage } from '../pages/DefectsPage'
@@ -17,11 +18,13 @@ export function AppRouter() {
       <Route path="/" element={<Navigate to="/workspaces" replace />} />
       <Route path="/workspaces" element={<WorkspaceSelectPage />} />
       <Route path="/w/:workspaceId" element={<AppLayout />}>
-        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route index element={<Navigate to="command-center" replace />} />
+        <Route path="command-center" element={<CommandCenterPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="projects/:projectId/dashboard" element={<DashboardPage />} />
+        <Route path="projects/:projectId/command-center" element={<CommandCenterPage />} />
         <Route path="projects/:projectId/test-cases" element={<TestCasesPage />} />
         <Route path="projects/:projectId/test-cases/:caseId" element={<TestCaseDetailPage />} />
         <Route path="projects/:projectId/test-runs" element={<TestRunsPage />} />

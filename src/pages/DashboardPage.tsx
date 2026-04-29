@@ -2,8 +2,9 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { PageHeader } from '../components/ui/PageHeader'
 import { StatCard } from '../components/ui/StatCard'
 import { Badge } from '../components/ui/Badge'
-import { defects, testCases, testRuns } from '../data/mockData'
+import { defects, testRuns } from '../data/mockData'
 import { getWorkspaceMetrics } from '../features/dashboard/metrics'
+import { useTestCaseStore } from '../features/test-cases/store'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel } from '../lib/format'
@@ -13,7 +14,8 @@ const colors = ['#059669', '#e11d48', '#d97706', '#64748b']
 export function DashboardPage() {
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
-  const metrics = getWorkspaceMetrics(workspace.id, project?.id)
+  const testCases = useTestCaseStore((state) => state.testCases)
+  const metrics = getWorkspaceMetrics(workspace.id, testCases, project?.id)
   const recentCases = testCases
     .filter((item) => item.projectId === project?.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -24,7 +26,7 @@ export function DashboardPage() {
     <section>
       <PageHeader
         title={project ? `${project.name} dashboard` : `${workspace.name} dashboard`}
-        description="실행 현황, 결함 추이, 최근 테스트 자산을 한 화면에서 확인합니다."
+        description="전체 테스트 지표와 추세를 확인합니다. 오늘 처리할 액션은 Command Center에서 관리합니다."
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Test cases" value={metrics.testCases} hint="현재 프로젝트 기준" />

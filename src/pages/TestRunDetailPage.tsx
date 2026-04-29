@@ -2,7 +2,8 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { PageHeader } from '../components/ui/PageHeader'
-import { testCases, testRunResults, testRuns } from '../data/mockData'
+import { testRunResults, testRuns } from '../data/mockData'
+import { useTestCaseStore } from '../features/test-cases/store'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel, userName } from '../lib/format'
@@ -11,6 +12,7 @@ export function TestRunDetailPage() {
   const { runId } = useParams()
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
+  const testCases = useTestCaseStore((state) => state.testCases)
   const run = testRuns.find((item) => item.id === runId)
 
   if (!run) {
@@ -42,7 +44,9 @@ export function TestRunDetailPage() {
               const testCase = testCases.find((item) => item.id === result.testCaseId)
               return (
                 <tr key={result.id}>
-                  <td className="px-4 py-3 font-medium text-slate-950">{testCase?.title}</td>
+                  <td className="px-4 py-3 font-medium text-slate-950">
+                    {testCase?.title ?? 'Deleted test case'}
+                  </td>
                   <td className="px-4 py-3">
                     <Badge tone={result.result === 'passed' ? 'green' : result.result === 'failed' ? 'red' : 'amber'}>
                       {toLabel(result.result)}

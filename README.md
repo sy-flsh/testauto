@@ -1,6 +1,6 @@
 # TestOps Workspace MVP
 
-React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재는 백엔드 없이 mock data만 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
+React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재는 백엔드 없이 mock data와 localStorage를 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
 
 제품 방향성과 차별화 전략, Roadmap은 [docs/product-plan.md](docs/product-plan.md)를 참고하세요.
 
@@ -11,13 +11,14 @@ React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이
 - 프로젝트 기준 Dashboard
 - Command Center 기반 QA 액션 큐
 - 테스트 케이스 목록, 필터, 상세 화면
+- localStorage 기반 테스트 케이스 생성/수정/삭제
 - 테스트 실행 목록, 실행 결과 상세 화면
 - 결함 목록, 필터, 상세 화면
 - 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션 통합 검색
 - mock data 기반 테스트 자산 관계 표현
 - Zustand 기반 현재 워크스페이스/프로젝트/검색어 상태 관리
 
-아직 생성, 수정, 삭제 버튼은 실제 데이터 변경을 수행하지 않습니다. 현재는 화면 흐름과 정보 구조를 검증하는 MVP입니다.
+테스트 케이스는 생성/수정/삭제 결과가 localStorage에 저장되며 새로고침 후에도 유지됩니다. 테스트 실행, 결함, QA 액션의 생성/수정은 아직 구현되지 않았습니다.
 
 ## 주요 화면
 
@@ -62,6 +63,14 @@ React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이
 
 테스트 케이스 목록과 상세 화면입니다. 상태, 우선순위, 태그, 작성자, 업데이트 일시를 확인할 수 있습니다. 상세 화면에서는 사전조건과 테스트 절차, 기대결과를 볼 수 있습니다.
 
+현재 지원하는 동작:
+
+- 새 테스트 케이스 생성
+- 기존 테스트 케이스 수정
+- 직접 생성했거나 실행 결과/결함에 연결되지 않은 테스트 케이스 삭제
+- 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
+- 생성/수정/삭제 결과 localStorage 저장
+
 ### Test Runs
 
 `/w/:workspaceId/projects/:projectId/test-runs`  
@@ -84,9 +93,11 @@ React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이
 
 ## 데이터 저장 방식
 
-현재는 DB 저장이 없습니다.
+현재는 DB 저장이 없습니다. 테스트 케이스만 localStorage에 저장됩니다.
 
-- 데이터는 `src/data/mockData.ts`에 정적 mock data로 정의되어 있습니다.
+- 워크스페이스, 프로젝트, 테스트 실행, 결함, QA 액션은 `src/data/mockData.ts`의 정적 mock data를 사용합니다.
+- 테스트 케이스는 최초 실행 시 `src/data/mockData.ts`의 mock data를 localStorage에 초기화한 뒤 localStorage 값을 우선 사용합니다.
+- localStorage key는 `testops-mvp:test-cases:v1`입니다.
 - 앱 상태 일부는 Zustand store에서 관리합니다.
 - 현재 워크스페이스, 프로젝트, 검색어는 프론트엔드 상태입니다.
 - 백엔드 API, DB, 인증, 권한은 아직 구현되지 않았습니다.
@@ -114,7 +125,7 @@ src/
 
   components/
     navigation/         # 워크스페이스 바, 사이드바, 탑바
-    ui/                 # Button, Badge, Input 등 공통 UI
+    ui/                 # Button, Badge, Input, Textarea 등 공통 UI
 
   data/
     mockData.ts         # 현재 MVP의 mock data
@@ -125,7 +136,7 @@ src/
     defects/            # 결함 타입
     projects/           # 프로젝트 타입
     search/             # 통합 검색 인덱스
-    test-cases/         # 테스트 케이스 타입
+    test-cases/         # 테스트 케이스 타입, localStorage store, CRUD 폼
     test-runs/          # 테스트 실행 타입
     workspaces/         # 워크스페이스 타입
 

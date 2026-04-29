@@ -1,4 +1,5 @@
 import type { Defect } from '../features/defects/types'
+import type { QualityAction } from '../features/command-center/types'
 import type { Project } from '../features/projects/types'
 import type { TestCase } from '../features/test-cases/types'
 import type { TestRun, TestRunResult } from '../features/test-runs/types'
@@ -174,10 +175,10 @@ export const testRuns: TestRun[] = [
 ]
 
 export const testRunResults: TestRunResult[] = [
-  { id: 'rr-1', testRunId: 'tr-501', testCaseId: 'tc-101', result: 'passed', executedBy: 'u-1', executedAt: '2026-04-24T10:20:00.000Z', defectIds: [] },
-  { id: 'rr-2', testRunId: 'tr-501', testCaseId: 'tc-102', result: 'failed', executedBy: 'u-2', executedAt: '2026-04-24T11:10:00.000Z', note: '메일 발송 이벤트가 지연됨', defectIds: ['df-900'] },
-  { id: 'rr-3', testRunId: 'tr-501', testCaseId: 'tc-103', result: 'blocked', executedBy: 'u-3', executedAt: '2026-04-24T11:40:00.000Z', note: '관리자 계정 미준비', defectIds: [] },
-  { id: 'rr-4', testRunId: 'tr-503', testCaseId: 'tc-301', result: 'passed', executedBy: 'u-1', executedAt: '2026-04-19T14:00:00.000Z', defectIds: [] },
+  { id: 'rr-1', testRunId: 'tr-501', testCaseId: 'tc-101', result: 'passed', executedBy: 'u-1', executedAt: '2026-04-24T10:20:00.000Z', triageStatus: 'none', defectIds: [] },
+  { id: 'rr-2', testRunId: 'tr-501', testCaseId: 'tc-102', result: 'failed', executedBy: 'u-2', executedAt: '2026-04-24T11:10:00.000Z', note: '메일 발송 이벤트가 지연됨', triageStatus: 'bug_confirmed', defectIds: ['df-900'] },
+  { id: 'rr-3', testRunId: 'tr-501', testCaseId: 'tc-103', result: 'blocked', executedBy: 'u-3', executedAt: '2026-04-24T11:40:00.000Z', note: '관리자 계정 미준비', triageStatus: 'needs_triage', blockedReason: '관리자 테스트 계정과 권한 fixture가 준비되지 않았습니다.', defectIds: [] },
+  { id: 'rr-4', testRunId: 'tr-503', testCaseId: 'tc-301', result: 'passed', executedBy: 'u-1', executedAt: '2026-04-19T14:00:00.000Z', triageStatus: 'none', defectIds: [] },
 ]
 
 export const defects: Defect[] = [
@@ -193,6 +194,8 @@ export const defects: Defect[] = [
     linkedTestCaseIds: ['tc-102'],
     linkedRunResultIds: ['rr-2'],
     assignee: 'u-2',
+    releaseBlocking: true,
+    retestStatus: 'not_ready',
     createdAt: '2026-04-24T11:15:00.000Z',
   },
   {
@@ -207,6 +210,86 @@ export const defects: Defect[] = [
     linkedTestCaseIds: ['tc-201'],
     linkedRunResultIds: [],
     assignee: 'u-3',
+    releaseBlocking: false,
+    retestStatus: 'ready',
     createdAt: '2026-04-22T12:00:00.000Z',
+  },
+]
+
+export const qualityActions: QualityAction[] = [
+  {
+    id: 'qa-1',
+    workspaceId: 'w-qa',
+    projectId: 'p-web',
+    type: 'triage',
+    title: '관리자 권한 테스트 차단 원인 분류',
+    description: '계정/권한 fixture 문제인지 제품 결함인지 오늘 안에 판정합니다.',
+    status: 'open',
+    priority: 'high',
+    assignee: 'u-3',
+    sourceType: 'test_run_result',
+    sourceId: 'rr-3',
+    dueAt: '2026-04-29T18:00:00.000Z',
+    createdAt: '2026-04-24T11:45:00.000Z',
+  },
+  {
+    id: 'qa-2',
+    workspaceId: 'w-qa',
+    projectId: 'p-web',
+    type: 'investigate',
+    title: '비밀번호 재설정 메일 지연 원인 확인',
+    description: '메일 큐 지연이 릴리즈 차단 결함인지 개발팀과 확인합니다.',
+    status: 'in_progress',
+    priority: 'critical',
+    assignee: 'u-2',
+    sourceType: 'defect',
+    sourceId: 'df-900',
+    dueAt: '2026-04-29T15:00:00.000Z',
+    createdAt: '2026-04-24T11:20:00.000Z',
+  },
+  {
+    id: 'qa-3',
+    workspaceId: 'w-qa',
+    projectId: 'p-mobile',
+    type: 'retest',
+    title: 'iOS 푸시 권한 안내 문구 수정본 재테스트',
+    description: '수정 빌드에서 작은 화면 문구 잘림 여부를 재확인합니다.',
+    status: 'open',
+    priority: 'medium',
+    assignee: 'u-1',
+    sourceType: 'defect',
+    sourceId: 'df-901',
+    dueAt: '2026-04-30T12:00:00.000Z',
+    createdAt: '2026-04-28T10:00:00.000Z',
+  },
+  {
+    id: 'qa-4',
+    workspaceId: 'w-qa',
+    projectId: 'p-web',
+    type: 'review_case',
+    title: '관리자 역할 변경 테스트 케이스 리뷰',
+    description: 'draft 상태의 권한 테스트를 회귀 테스트에 포함할 수 있게 정리합니다.',
+    status: 'open',
+    priority: 'medium',
+    assignee: 'u-3',
+    sourceType: 'test_case',
+    sourceId: 'tc-103',
+    dueAt: '2026-04-29T17:00:00.000Z',
+    createdAt: '2026-04-28T09:00:00.000Z',
+  },
+  {
+    id: 'qa-5',
+    workspaceId: 'w-commerce',
+    projectId: 'p-order',
+    type: 'retest',
+    title: '주문 영수증 회귀 결과 릴리즈 노트 반영',
+    description: '통과한 E2E 결과를 릴리즈 체크리스트에 반영합니다.',
+    status: 'done',
+    priority: 'low',
+    assignee: 'u-1',
+    sourceType: 'test_run_result',
+    sourceId: 'rr-4',
+    dueAt: '2026-04-29T11:00:00.000Z',
+    createdAt: '2026-04-19T15:00:00.000Z',
   },
 ]

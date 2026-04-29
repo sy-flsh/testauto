@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  ClipboardCheck,
   FolderKanban,
   ListChecks,
   PlayCircle,
@@ -15,6 +16,7 @@ import { cn } from '../../lib/cn'
 import { useAppStore } from '../../app/store'
 
 const navItems = [
+  { label: 'Command Center', path: 'command-center', icon: ClipboardCheck },
   { label: 'Dashboard', path: 'dashboard', icon: BarChart3 },
   { label: 'Projects', path: 'projects', icon: FolderKanban },
   { label: 'Test Cases', path: 'test-cases', icon: ListChecks, projectScoped: true },

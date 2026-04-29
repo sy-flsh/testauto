@@ -1,0 +1,37 @@
+import { create } from 'zustand'
+import type { TestCase } from './types'
+import { loadStoredTestCases, saveStoredTestCases } from './storage'
+
+type TestCaseStore = {
+  testCases: TestCase[]
+  createTestCase: (testCase: TestCase) => void
+  updateTestCase: (testCaseId: string, updater: (testCase: TestCase) => TestCase) => void
+  deleteTestCase: (testCaseId: string) => void
+}
+
+function persist(items: TestCase[]) {
+  saveStoredTestCases(items)
+  return items
+}
+
+export const useTestCaseStore = create<TestCaseStore>((set) => ({
+  testCases: loadStoredTestCases(),
+  createTestCase: (testCase) =>
+    set((state) => ({
+      testCases: persist([...state.testCases, testCase]),
+    })),
+  updateTestCase: (testCaseId, updater) =>
+    set((state) => ({
+      testCases: persist(
+        state.testCases.map((testCase) =>
+          testCase.id === testCaseId ? updater(testCase) : testCase,
+        ),
+      ),
+    })),
+  deleteTestCase: (testCaseId) =>
+    set((state) => ({
+      testCases: persist(
+        state.testCases.filter((testCase) => testCase.id !== testCaseId),
+      ),
+    })),
+}))

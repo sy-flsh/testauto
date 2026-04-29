@@ -1,8 +1,9 @@
-import { defects, projects, testCases, testRuns } from '../../data/mockData'
+import { defects, projects, qualityActions, testRuns } from '../../data/mockData'
+import type { TestCase } from '../test-cases/types'
 
 export type SearchResult = {
   id: string
-  type: 'Project' | 'Test Case' | 'Test Run' | 'Defect'
+  type: 'Project' | 'Test Case' | 'Test Run' | 'Defect' | 'QA Action'
   title: string
   description?: string
   workspaceId: string
@@ -10,7 +11,11 @@ export type SearchResult = {
   href: string
 }
 
-export function searchWorkspace(workspaceId: string, query: string): SearchResult[] {
+export function searchWorkspace(
+  workspaceId: string,
+  query: string,
+  testCases: TestCase[],
+): SearchResult[] {
   const normalized = query.trim().toLowerCase()
   const workspaceProjects = projects.filter((project) => project.workspaceId === workspaceId)
   const projectIds = workspaceProjects.map((project) => project.id)
@@ -57,6 +62,17 @@ export function searchWorkspace(workspaceId: string, query: string): SearchResul
         workspaceId,
         projectId: item.projectId,
         href: `/w/${workspaceId}/projects/${item.projectId}/defects/${item.id}`,
+      })),
+    ...qualityActions
+      .filter((item) => projectIds.includes(item.projectId))
+      .map((item) => ({
+        id: item.id,
+        type: 'QA Action' as const,
+        title: item.title,
+        description: item.description,
+        workspaceId,
+        projectId: item.projectId,
+        href: `/w/${workspaceId}/projects/${item.projectId}/command-center`,
       })),
   ]
 

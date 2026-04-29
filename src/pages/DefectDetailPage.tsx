@@ -2,7 +2,8 @@ import { Navigate, useParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { PageHeader } from '../components/ui/PageHeader'
-import { defects, testCases } from '../data/mockData'
+import { defects } from '../data/mockData'
+import { useTestCaseStore } from '../features/test-cases/store'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel, userName } from '../lib/format'
@@ -11,6 +12,7 @@ export function DefectDetailPage() {
   const { defectId } = useParams()
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
+  const testCases = useTestCaseStore((state) => state.testCases)
   const defect = defects.find((item) => item.id === defectId)
 
   if (!defect) {

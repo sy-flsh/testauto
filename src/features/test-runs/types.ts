@@ -1,5 +1,11 @@
 export type TestRunStatus = 'planned' | 'in_progress' | 'completed'
 export type TestResultStatus = 'untested' | 'passed' | 'failed' | 'blocked'
+export type TriageStatus =
+  | 'none'
+  | 'needs_triage'
+  | 'bug_confirmed'
+  | 'env_issue'
+  | 'retest_needed'
 
 export type TestRun = {
   id: string
@@ -20,5 +26,7 @@ export type TestRunResult = {
   executedBy?: string
   executedAt?: string
   note?: string
+  triageStatus?: TriageStatus
+  blockedReason?: string
   defectIds: string[]
 }

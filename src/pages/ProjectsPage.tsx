@@ -2,11 +2,13 @@ import { Plus } from 'lucide-react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { PageHeader } from '../components/ui/PageHeader'
-import { projects, testCases, testRuns } from '../data/mockData'
+import { projects, testRuns } from '../data/mockData'
+import { useTestCaseStore } from '../features/test-cases/store'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 
 export function ProjectsPage() {
   const workspace = useCurrentWorkspace()
+  const testCases = useTestCaseStore((state) => state.testCases)
   const rows = projects.filter((project) => project.workspaceId === workspace.id)
 
   return (

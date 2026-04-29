@@ -1,22 +1,28 @@
 import { Plus } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
-import { testCases } from '../data/mockData'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, userName } from '../lib/format'
 import { useMemo, useState } from 'react'
+import { TestCaseForm } from '../features/test-cases/components/TestCaseForm'
+import { useTestCaseStore } from '../features/test-cases/store'
+import { createTestCaseId } from '../features/test-cases/utils'
 
 export function TestCasesPage() {
+  const navigate = useNavigate()
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
+  const testCases = useTestCaseStore((state) => state.testCases)
+  const createTestCase = useTestCaseStore((state) => state.createTestCase)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
+  const [isCreating, setIsCreating] = useState(false)
 
   const rows = useMemo(
     () =>
@@ -27,7 +33,7 @@ export function TestCasesPage() {
         const matchesPriority = priority === 'all' || item.priority === priority
         return inProject && matchesQuery && matchesStatus && matchesPriority
       }),
-    [priority, project?.id, query, status],
+    [priority, project?.id, query, status, testCases],
   )
 
   return (
@@ -36,12 +42,39 @@ export function TestCasesPage() {
         title="Test cases"
         description="사전조건, 절차, 기대결과, 우선순위를 관리합니다."
         actions={
-          <Button variant="primary">
+          <Button variant="primary" onClick={() => setIsCreating(true)}>
             <Plus size={16} />
             New case
           </Button>
         }
       />
+      {isCreating && project ? (
+        <div className="mb-4">
+          <TestCaseForm
+            mode="create"
+            onCancel={() => setIsCreating(false)}
+            onSubmit={(values) => {
+              const id = createTestCaseId()
+              createTestCase({
+                id,
+                workspaceId: workspace.id,
+                projectId: project.id,
+                title: values.title,
+                description: values.description || undefined,
+                preconditions: values.preconditions || undefined,
+                priority: values.priority,
+                status: values.status,
+                tags: values.tags,
+                steps: values.steps,
+                createdBy: 'u-1',
+                updatedAt: new Date().toISOString(),
+              })
+              setIsCreating(false)
+              navigate(`/w/${workspace.id}/projects/${project.id}/test-cases/${id}`)
+            }}
+          />
+        </div>
+      ) : null}
       <div className="mb-3 flex flex-col gap-2 md:flex-row">
         <Input placeholder="Search cases" value={query} onChange={(event) => setQuery(event.target.value)} />
         <Select value={status} onChange={(event) => setStatus(event.target.value)}>
