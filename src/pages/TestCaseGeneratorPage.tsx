@@ -28,6 +28,14 @@ import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import type { Priority } from '../types/common'
 
+type GeneratedInputSnapshot = {
+  featureDescription: string
+  screenType: GeneratorScreenType
+  testType: GeneratorTestType
+  defaultPriority: Priority
+  tagsText: string
+}
+
 export function TestCaseGeneratorPage() {
   const navigate = useNavigate()
   const workspace = useCurrentWorkspace()
@@ -40,19 +48,34 @@ export function TestCaseGeneratorPage() {
   const [tagsText, setTagsText] = useState('AI초안')
   const [drafts, setDrafts] = useState<GeneratedTestCaseDraft[]>([])
   const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([])
+  const [lastGeneratedInput, setLastGeneratedInput] =
+    useState<GeneratedInputSnapshot | null>(null)
   const [error, setError] = useState('')
 
+  const currentInput = useMemo<GeneratedInputSnapshot>(
+    () => ({
+      featureDescription: featureDescription.trim(),
+      screenType,
+      testType,
+      defaultPriority,
+      tagsText: tagsText.trim(),
+    }),
+    [defaultPriority, featureDescription, screenType, tagsText, testType],
+  )
   const selectedDrafts = useMemo(
     () => drafts.filter((draft) => selectedDraftIds.includes(draft.draftId)),
     [drafts, selectedDraftIds],
   )
+  const isStale =
+    Boolean(drafts.length && lastGeneratedInput) &&
+    JSON.stringify(currentInput) !== JSON.stringify(lastGeneratedInput)
 
   if (!project) {
     return <Navigate to={`/w/${workspace.id}/projects`} replace />
   }
 
   function handleGenerate() {
-    const trimmed = featureDescription.trim()
+    const trimmed = currentInput.featureDescription
 
     if (trimmed.length < 5) {
       setError('기능 설명을 5자 이상 입력하세요.')
@@ -63,15 +86,16 @@ export function TestCaseGeneratorPage() {
 
     const nextDrafts = generateMockTestCaseDrafts({
       featureDescription: trimmed,
-      screenType,
-      testType,
-      defaultPriority,
-      tagsText,
+      screenType: currentInput.screenType,
+      testType: currentInput.testType,
+      defaultPriority: currentInput.defaultPriority,
+      tagsText: currentInput.tagsText,
     })
 
     setError('')
     setDrafts(nextDrafts)
     setSelectedDraftIds(nextDrafts.map((draft) => draft.draftId))
+    setLastGeneratedInput(currentInput)
   }
 
   function toggleDraft(draftId: string) {
@@ -98,6 +122,14 @@ export function TestCaseGeneratorPage() {
     )
 
     createdCases.forEach(createTestCase)
+
+    if (createdCases.length === 1) {
+      navigate(
+        `/w/${workspace.id}/projects/${project.id}/test-cases/${createdCases[0].id}`,
+      )
+      return
+    }
+
     navigate(`/w/${workspace.id}/projects/${project.id}/test-cases`)
   }
 
@@ -254,80 +286,87 @@ export function TestCaseGeneratorPage() {
           </div>
 
           {drafts.length ? (
-            <div className="divide-y divide-slate-100">
-              {drafts.map((draft) => {
-                const isSelected = selectedDraftIds.includes(draft.draftId)
-                return (
-                  <article key={draft.draftId} className="p-5">
-                    <div className="flex items-start gap-3">
-                      <input
-                        aria-label={`${draft.title} 선택`}
-                        checked={isSelected}
-                        className="mt-1 h-4 w-4 rounded border-slate-300 text-slate-950"
-                        onChange={() => toggleDraft(draft.draftId)}
-                        type="checkbox"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone="gray">초안</Badge>
-                          <Badge tone="blue">{getPriorityLabel(draft.priority)}</Badge>
-                        </div>
-                        <h3 className="mt-2 text-base font-semibold text-slate-950">
-                          {draft.title}
-                        </h3>
-                        {draft.description ? (
-                          <p className="mt-1 text-sm leading-6 text-slate-500">
-                            {draft.description}
-                          </p>
-                        ) : null}
-                        {draft.preconditions ? (
-                          <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
-                            사전조건: {draft.preconditions}
-                          </p>
-                        ) : null}
-                        <div className="mt-3 flex flex-wrap gap-1">
-                          {draft.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                        <div className="mt-4 space-y-2">
-                          {draft.steps.map((step) => (
-                            <div
-                              key={step.id}
-                              className="grid gap-2 rounded-md border border-slate-200/70 bg-white p-3 md:grid-cols-[72px_1fr_1fr]"
-                            >
-                              <p className="text-sm font-semibold text-slate-400">
-                                {step.order}단계
-                              </p>
-                              <div>
-                                <p className="text-xs font-semibold uppercase text-slate-400">
-                                  수행 내용
+            <div>
+              {isStale ? (
+                <div className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm font-medium text-amber-800">
+                  입력 조건이 변경되었습니다. 다시 Generate를 눌러 초안을 갱신하세요.
+                </div>
+              ) : null}
+              <div className="divide-y divide-slate-100">
+                {drafts.map((draft) => {
+                  const isSelected = selectedDraftIds.includes(draft.draftId)
+                  return (
+                    <article key={draft.draftId} className="p-5">
+                      <div className="flex items-start gap-3">
+                        <input
+                          aria-label={`${draft.title} 선택`}
+                          checked={isSelected}
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-slate-950"
+                          onChange={() => toggleDraft(draft.draftId)}
+                          type="checkbox"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge tone="gray">초안</Badge>
+                            <Badge tone="blue">{getPriorityLabel(draft.priority)}</Badge>
+                          </div>
+                          <h3 className="mt-2 text-base font-semibold text-slate-950">
+                            {draft.title}
+                          </h3>
+                          {draft.description ? (
+                            <p className="mt-1 text-sm leading-6 text-slate-500">
+                              {draft.description}
+                            </p>
+                          ) : null}
+                          {draft.preconditions ? (
+                            <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                              사전조건: {draft.preconditions}
+                            </p>
+                          ) : null}
+                          <div className="mt-3 flex flex-wrap gap-1">
+                            {draft.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="mt-4 space-y-2">
+                            {draft.steps.map((step) => (
+                              <div
+                                key={step.id}
+                                className="grid gap-2 rounded-md border border-slate-200/70 bg-white p-3 md:grid-cols-[72px_1fr_1fr]"
+                              >
+                                <p className="text-sm font-semibold text-slate-400">
+                                  {step.order}단계
                                 </p>
-                                <p className="mt-1 text-sm text-slate-800">
-                                  {step.action}
-                                </p>
+                                <div>
+                                  <p className="text-xs font-semibold uppercase text-slate-400">
+                                    수행 내용
+                                  </p>
+                                  <p className="mt-1 text-sm text-slate-800">
+                                    {step.action}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-xs font-semibold uppercase text-slate-400">
+                                    기대 결과
+                                  </p>
+                                  <p className="mt-1 text-sm text-slate-800">
+                                    {step.expectedResult}
+                                  </p>
+                                </div>
                               </div>
-                              <div>
-                                <p className="text-xs font-semibold uppercase text-slate-400">
-                                  기대 결과
-                                </p>
-                                <p className="mt-1 text-sm text-slate-800">
-                                  {step.expectedResult}
-                                </p>
-                              </div>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </article>
-                )
-              })}
+                    </article>
+                  )
+                })}
+              </div>
             </div>
           ) : (
             <div className="flex min-h-80 items-center justify-center p-6">
@@ -355,4 +394,3 @@ export function TestCaseGeneratorPage() {
     </section>
   )
 }
-
