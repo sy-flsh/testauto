@@ -87,6 +87,9 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 사전 조건, 테스트 절차, 기대 결과 관리
 - 테스트 케이스 변경 사항 localStorage 저장
+- AI 테스트 케이스 초안 생성 화면
+- 기능 설명, 화면 유형, 테스트 유형 기반 rule-based mock 초안 생성
+- 생성된 초안 선택 저장 및 기존 테스트 케이스 localStorage 저장 구조 반영
 
 ### 테스트 실행
 
@@ -157,10 +160,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 릴리즈 엔티티 관리
 - Jira/GitHub/Slack 연동
 - 서버 동기화 및 충돌 처리
-- AI 기반 테스트 케이스 생성/추천
-- AI Generator UI
-- rule-based mock generator
-- AI/mock 생성 초안을 테스트 케이스로 저장
+- 실제 OpenAI API 기반 테스트 케이스 생성/추천
 - AI 기반 실패 결과 요약
 - AI 기반 릴리즈 리스크 요약
 
@@ -212,11 +212,14 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 경로:
 
 - `/w/:workspaceId/projects/:projectId/test-cases`
+- `/w/:workspaceId/projects/:projectId/test-cases/generator`
 - `/w/:workspaceId/projects/:projectId/test-cases/:caseId`
 
 역할:
 
 - 테스트 케이스를 생성, 수정, 삭제한다.
+- 기능 설명과 화면 유형을 바탕으로 테스트 케이스 초안을 생성한다.
+- 생성된 초안을 선택해 현재 프로젝트 테스트 케이스로 저장한다.
 - 사전 조건, 테스트 절차, 기대 결과를 관리한다.
 
 ### 테스트 실행
@@ -324,7 +327,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ### AI 테스트 케이스 생성
 
-이 섹션은 아직 구현되지 않은 기능의 요구사항과 범위를 정의한다.
+이 섹션은 1차 AI 준비 기능과 향후 실제 AI 연동 범위를 구분한다.
 
 목적:
 
@@ -339,20 +342,27 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 화면 유형별 테스트 케이스 추천
 - 예외/권한/경계값 케이스 추천
 
-이번 단계에서 바로 구현하지 않을 범위:
+현재 구현된 1차 범위:
+
+- AI Generator UI
+- rule-based mock generator
+- 기능 설명 입력
+- 화면 유형 선택: CRUD, 파일 업로드, 검색/필터, 로그인/권한, 대시보드, 알림, 일반 기능
+- 테스트 유형 선택: 정상 케이스, 예외 케이스, 권한 케이스, 경계값 케이스
+- 우선순위 기본값과 태그 입력
+- 생성된 초안 목록 표시
+- 초안별 선택/해제
+- 선택한 초안을 현재 프로젝트의 테스트 케이스로 저장
+- 기존 localStorage 저장 구조 재사용
+- 저장된 케이스의 목록, 상세, 검색 반영
+
+아직 구현하지 않을 범위:
 
 - 실제 OpenAI API 연동
 - 백엔드 API
 - API Key 관리
 - 계정별 사용량 제한
 - AI 생성 이력 저장
-
-먼저 구현할 범위:
-
-- AI Generator UI
-- rule-based mock generator
-- 생성된 초안을 테스트 케이스로 저장
-- 기존 localStorage 저장 구조 재사용
 
 향후 백엔드 연동 시 고려사항:
 
@@ -455,7 +465,7 @@ TODO:
 
 ### Phase 3: AI Generator 기반 작성 보조
 
-Status: TODO
+Status: Completed
 
 - AI Generator UI 추가
 - 기능 설명, 화면 유형, 테스트 유형 입력 폼 제공
@@ -463,7 +473,7 @@ Status: TODO
 - CRUD 테스트 초안 자동 생성
 - 화면 유형별 테스트 케이스 추천
 - 예외/권한/경계값 케이스 추천
-- 생성된 초안을 사용자가 검토하고 선택할 수 있는 흐름 제공
+- 생성된 초안 목록 표시 및 초안별 선택/해제
 - 생성된 초안을 기존 테스트 케이스 localStorage 저장 구조로 저장
 - 실제 OpenAI API 연동, 백엔드 API, API Key 관리, 계정별 사용량 제한, AI 생성 이력 저장은 제외
 

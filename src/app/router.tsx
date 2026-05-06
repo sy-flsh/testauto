@@ -10,6 +10,7 @@ import { ProjectsPage } from '../pages/ProjectsPage'
 import { SearchPage } from '../pages/SearchPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { TestCaseDetailPage } from '../pages/TestCaseDetailPage'
+import { TestCaseGeneratorPage } from '../pages/TestCaseGeneratorPage'
 import { TestCasesPage } from '../pages/TestCasesPage'
 import { TestRunDetailPage } from '../pages/TestRunDetailPage'
 import { TestRunsPage } from '../pages/TestRunsPage'
@@ -47,6 +48,7 @@ export function AppRouter() {
         <Route path="projects/:projectId/dashboard" element={<DashboardPage />} />
         <Route path="projects/:projectId/command-center" element={<CommandCenterPage />} />
         <Route path="projects/:projectId/test-cases" element={<TestCasesPage />} />
+        <Route path="projects/:projectId/test-cases/generator" element={<TestCaseGeneratorPage />} />
         <Route path="projects/:projectId/test-cases/:caseId" element={<TestCaseDetailPage />} />
         <Route path="projects/:projectId/test-runs" element={<TestRunsPage />} />
         <Route path="projects/:projectId/test-runs/:runId" element={<TestRunDetailPage />} />

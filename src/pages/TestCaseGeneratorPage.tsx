@@ -1,0 +1,358 @@
+import { Check, ChevronLeft, Sparkles } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Input'
+import { PageHeader } from '../components/ui/PageHeader'
+import { Select } from '../components/ui/Select'
+import { Textarea } from '../components/ui/Textarea'
+import {
+  getPriorityLabel,
+  getScreenTypeLabel,
+  getTestTypeLabel,
+  priorityOptions,
+  screenTypeOptions,
+  testTypeOptions,
+} from '../features/test-cases/generator/options'
+import { generateMockTestCaseDrafts } from '../features/test-cases/generator/mockGenerator'
+import { draftToTestCase } from '../features/test-cases/generator/toTestCase'
+import type {
+  GeneratedTestCaseDraft,
+  GeneratorScreenType,
+  GeneratorTestType,
+} from '../features/test-cases/generator/types'
+import { useTestCaseStore } from '../features/test-cases/store'
+import type { TestCase } from '../features/test-cases/types'
+import { useCurrentProject } from '../hooks/useCurrentProject'
+import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
+import type { Priority } from '../types/common'
+
+export function TestCaseGeneratorPage() {
+  const navigate = useNavigate()
+  const workspace = useCurrentWorkspace()
+  const project = useCurrentProject()
+  const createTestCase = useTestCaseStore((state) => state.createTestCase)
+  const [featureDescription, setFeatureDescription] = useState('')
+  const [screenType, setScreenType] = useState<GeneratorScreenType>('crud')
+  const [testType, setTestType] = useState<GeneratorTestType>('happyPath')
+  const [defaultPriority, setDefaultPriority] = useState<Priority>('medium')
+  const [tagsText, setTagsText] = useState('AI초안')
+  const [drafts, setDrafts] = useState<GeneratedTestCaseDraft[]>([])
+  const [selectedDraftIds, setSelectedDraftIds] = useState<string[]>([])
+  const [error, setError] = useState('')
+
+  const selectedDrafts = useMemo(
+    () => drafts.filter((draft) => selectedDraftIds.includes(draft.draftId)),
+    [drafts, selectedDraftIds],
+  )
+
+  if (!project) {
+    return <Navigate to={`/w/${workspace.id}/projects`} replace />
+  }
+
+  function handleGenerate() {
+    const trimmed = featureDescription.trim()
+
+    if (trimmed.length < 5) {
+      setError('기능 설명을 5자 이상 입력하세요.')
+      setDrafts([])
+      setSelectedDraftIds([])
+      return
+    }
+
+    const nextDrafts = generateMockTestCaseDrafts({
+      featureDescription: trimmed,
+      screenType,
+      testType,
+      defaultPriority,
+      tagsText,
+    })
+
+    setError('')
+    setDrafts(nextDrafts)
+    setSelectedDraftIds(nextDrafts.map((draft) => draft.draftId))
+  }
+
+  function toggleDraft(draftId: string) {
+    setSelectedDraftIds((current) =>
+      current.includes(draftId)
+        ? current.filter((item) => item !== draftId)
+        : [...current, draftId],
+    )
+  }
+
+  function handleSave() {
+    if (!selectedDrafts.length) {
+      setError('저장할 초안을 선택하세요.')
+      return
+    }
+
+    const createdCases: TestCase[] = selectedDrafts.map((draft) =>
+      draftToTestCase({
+        draft,
+        workspaceId: workspace.id,
+        projectId: project.id,
+        createdBy: 'u-1',
+      }),
+    )
+
+    createdCases.forEach(createTestCase)
+    navigate(`/w/${workspace.id}/projects/${project.id}/test-cases`)
+  }
+
+  return (
+    <section>
+      <PageHeader
+        title="AI 테스트 케이스 초안 생성"
+        description="실제 AI 호출 없이 입력 조건을 바탕으로 rule-based 테스트 케이스 초안을 만듭니다."
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() =>
+              navigate(`/w/${workspace.id}/projects/${project.id}/test-cases`)
+            }
+          >
+            <ChevronLeft size={16} />
+            목록
+          </Button>
+        }
+      />
+
+      <div className="grid gap-4 xl:grid-cols-[420px_1fr]">
+        <div className="workspace-panel p-5">
+          <div className="mb-5">
+            <h2 className="text-lg font-semibold text-slate-950">생성 조건</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              초안은 저장 전 검토하고 필요한 항목만 선택합니다.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700">기능 설명</span>
+              <Textarea
+                className="mt-1 min-h-32"
+                value={featureDescription}
+                onChange={(event) => {
+                  setFeatureDescription(event.target.value)
+                  setError('')
+                }}
+                placeholder="예: 관리자가 사용자 계정을 생성하고 권한을 지정한다"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700">화면 유형</span>
+              <Select
+                className="mt-1 w-full"
+                value={screenType}
+                onChange={(event) =>
+                  setScreenType(event.target.value as GeneratorScreenType)
+                }
+              >
+                {screenTypeOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700">테스트 유형</span>
+              <Select
+                className="mt-1 w-full"
+                value={testType}
+                onChange={(event) =>
+                  setTestType(event.target.value as GeneratorTestType)
+                }
+              >
+                {testTypeOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700">
+                우선순위 기본값
+              </span>
+              <Select
+                className="mt-1 w-full"
+                value={defaultPriority}
+                onChange={(event) =>
+                  setDefaultPriority(event.target.value as Priority)
+                }
+              >
+                {priorityOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700">태그</span>
+              <Input
+                className="mt-1"
+                value={tagsText}
+                onChange={(event) => setTagsText(event.target.value)}
+                placeholder="AI초안, 회귀"
+              />
+            </label>
+
+            {error ? (
+              <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">
+                {error}
+              </p>
+            ) : null}
+
+            <Button className="w-full" variant="primary" onClick={handleGenerate}>
+              <Sparkles size={16} />
+              Generate
+            </Button>
+          </div>
+        </div>
+
+        <div className="workspace-panel overflow-hidden">
+          <div className="flex flex-col gap-3 border-b border-slate-200/70 px-5 py-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-950">생성된 초안</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {drafts.length
+                  ? `${getScreenTypeLabel(screenType)} · ${getTestTypeLabel(testType)} 기준`
+                  : '조건을 입력하고 Generate를 눌러 초안을 만듭니다.'}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                disabled={!drafts.length}
+                onClick={() =>
+                  setSelectedDraftIds(
+                    selectedDraftIds.length === drafts.length
+                      ? []
+                      : drafts.map((draft) => draft.draftId),
+                  )
+                }
+              >
+                {selectedDraftIds.length === drafts.length ? '전체 해제' : '전체 선택'}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!selectedDraftIds.length}
+                onClick={handleSave}
+              >
+                <Check size={16} />
+                선택 저장
+              </Button>
+            </div>
+          </div>
+
+          {drafts.length ? (
+            <div className="divide-y divide-slate-100">
+              {drafts.map((draft) => {
+                const isSelected = selectedDraftIds.includes(draft.draftId)
+                return (
+                  <article key={draft.draftId} className="p-5">
+                    <div className="flex items-start gap-3">
+                      <input
+                        aria-label={`${draft.title} 선택`}
+                        checked={isSelected}
+                        className="mt-1 h-4 w-4 rounded border-slate-300 text-slate-950"
+                        onChange={() => toggleDraft(draft.draftId)}
+                        type="checkbox"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge tone="gray">초안</Badge>
+                          <Badge tone="blue">{getPriorityLabel(draft.priority)}</Badge>
+                        </div>
+                        <h3 className="mt-2 text-base font-semibold text-slate-950">
+                          {draft.title}
+                        </h3>
+                        {draft.description ? (
+                          <p className="mt-1 text-sm leading-6 text-slate-500">
+                            {draft.description}
+                          </p>
+                        ) : null}
+                        {draft.preconditions ? (
+                          <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                            사전조건: {draft.preconditions}
+                          </p>
+                        ) : null}
+                        <div className="mt-3 flex flex-wrap gap-1">
+                          {draft.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                        <div className="mt-4 space-y-2">
+                          {draft.steps.map((step) => (
+                            <div
+                              key={step.id}
+                              className="grid gap-2 rounded-md border border-slate-200/70 bg-white p-3 md:grid-cols-[72px_1fr_1fr]"
+                            >
+                              <p className="text-sm font-semibold text-slate-400">
+                                {step.order}단계
+                              </p>
+                              <div>
+                                <p className="text-xs font-semibold uppercase text-slate-400">
+                                  수행 내용
+                                </p>
+                                <p className="mt-1 text-sm text-slate-800">
+                                  {step.action}
+                                </p>
+                              </div>
+                              <div>
+                                <p className="text-xs font-semibold uppercase text-slate-400">
+                                  기대 결과
+                                </p>
+                                <p className="mt-1 text-sm text-slate-800">
+                                  {step.expectedResult}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="flex min-h-80 items-center justify-center p-6">
+              <div className="max-w-sm text-center">
+                <div className="mx-auto grid h-11 w-11 place-items-center rounded-md bg-slate-950 text-white">
+                  <Sparkles size={20} />
+                </div>
+                <h3 className="mt-4 font-semibold text-slate-950">
+                  저장 전 검토할 초안이 여기에 표시됩니다.
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  생성된 초안은 테스트 케이스로 저장하기 전까지 로컬 저장소에 기록되지 않습니다.
+                </p>
+                <Link
+                  className="mt-4 inline-flex text-sm font-semibold text-slate-700 hover:text-slate-950"
+                  to={`/w/${workspace.id}/projects/${project.id}/test-cases`}
+                >
+                  테스트 케이스 목록 보기
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+

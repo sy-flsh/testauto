@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Plus, Sparkles } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -44,16 +44,28 @@ export function TestCasesPage() {
         title="테스트 케이스"
         description="사전조건, 절차, 기대결과, 우선순위를 관리합니다."
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setIsCreatingManually(true)
-              setSearchParams({ create: 'case' })
-            }}
-          >
-            <Plus size={16} />
-            새 케이스
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!project) return
+                navigate(`/w/${workspace.id}/projects/${project.id}/test-cases/generator`)
+              }}
+            >
+              <Sparkles size={16} />
+              AI 초안 생성
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setIsCreatingManually(true)
+                setSearchParams({ create: 'case' })
+              }}
+            >
+              <Plus size={16} />
+              새 케이스
+            </Button>
+          </div>
         }
       />
       {isCreating && project ? (
