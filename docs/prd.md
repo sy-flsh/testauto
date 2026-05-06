@@ -386,6 +386,177 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 백엔드에서 OpenAI API를 호출한다.
 - Structured Output 형태로 테스트 케이스 JSON을 반환한다.
 
+### OpenAI API 기반 테스트 케이스 생성
+
+이 섹션은 아직 구현되지 않은 실제 AI 생성 기능의 PRD다. 현재 구현된 AI Generator는 rule-based mock generator이며, 실제 OpenAI API를 호출하지 않는다. 다음 단계의 목표는 현재 Generator UI와 저장 흐름을 유지하면서 생성 로직만 백엔드 기반 OpenAI API 호출로 확장하는 것이다.
+
+목표:
+
+- 기능 설명, 화면 유형, 테스트 유형을 기반으로 테스트 케이스 초안 작성 시간을 줄인다.
+- rule-based generator보다 더 다양한 정상/예외/권한/경계값 케이스를 제안한다.
+- AI 생성 결과를 바로 저장하지 않고, 사용자가 검토하고 선택한 초안만 테스트 케이스로 저장한다.
+
+동작 원칙:
+
+- OpenAI API Key는 프론트엔드에 노출하지 않는다.
+- 백엔드가 OpenAI API를 호출한다.
+- 프론트엔드는 백엔드의 AI 생성 API만 호출한다.
+- 프론트엔드는 OpenAI 모델명, API Key, provider 세부 정보를 알 필요가 없다.
+- 응답은 테스트 케이스 초안 JSON 배열로 받는다.
+- 생성된 초안은 임시 결과이며, 사용자가 선택 저장하기 전까지 TestCase로 저장하지 않는다.
+- OpenAI API 호출 실패, rate limit, timeout, schema validation 실패 시 fallback 메시지를 보여준다.
+
+API endpoint 초안:
+
+- `POST /api/projects/:projectId/ai/test-case-drafts`
+
+요청 body 초안:
+
+```json
+{
+  "featureDescription": "관리자가 사용자를 생성, 수정, 비활성화할 수 있다.",
+  "screenType": "crud",
+  "testTypes": ["happy_path", "exception", "permission", "boundary"],
+  "priority": "medium",
+  "tags": ["user-management", "admin"],
+  "maxDrafts": 6,
+  "locale": "ko"
+}
+```
+
+요청 필드:
+
+- `featureDescription`: 사용자가 입력한 기능 설명. 필수.
+- `screenType`: 화면 유형. `crud`, `file_upload`, `search_filter`, `auth_permission`, `dashboard`, `notification`, `general` 중 하나.
+- `testTypes`: 생성할 테스트 유형 배열. `happy_path`, `exception`, `permission`, `boundary` 중 하나 이상.
+- `priority`: 생성 초안의 기본 우선순위. `low`, `medium`, `high`, `critical` 중 하나.
+- `tags`: 생성 초안에 기본 적용할 태그 배열.
+- `maxDrafts`: 생성할 최대 초안 수. 비용과 응답 시간을 제어하기 위해 상한을 둔다.
+- `locale`: 응답 언어. 초기값은 `ko`.
+
+응답 body 초안:
+
+```json
+{
+  "data": {
+    "drafts": [
+      {
+        "clientDraftId": "draft_01",
+        "title": "관리자가 신규 사용자를 생성할 수 있다",
+        "description": "필수 정보를 입력해 사용자를 생성하고 목록에 반영되는지 확인한다.",
+        "preconditions": "관리자 권한 계정으로 로그인되어 있다.",
+        "priority": "medium",
+        "status": "draft",
+        "tags": ["user-management", "admin"],
+        "steps": [
+          {
+            "order": 1,
+            "action": "사용자 관리 화면에서 새 사용자 버튼을 클릭한다.",
+            "expectedResult": "사용자 생성 폼이 열린다."
+          },
+          {
+            "order": 2,
+            "action": "필수 정보를 입력하고 저장한다.",
+            "expectedResult": "사용자가 생성되고 목록에 표시된다."
+          }
+        ],
+        "source": "openai"
+      }
+    ],
+    "usage": {
+      "inputTokens": 1200,
+      "outputTokens": 1800,
+      "estimatedCost": null
+    }
+  }
+}
+```
+
+응답 필드:
+
+- `drafts`: 사용자가 검토할 테스트 케이스 초안 배열.
+- `clientDraftId`: 프론트엔드 선택/해제 상태를 위한 임시 ID.
+- `title`, `description`, `preconditions`, `priority`, `status`, `tags`, `steps`: 기존 TestCase 저장 구조로 변환 가능한 필드.
+- `source`: 생성 출처. OpenAI API 기반 생성은 `openai`로 표시한다.
+- `usage`: 비용/사용량 표시와 운영 모니터링을 위한 선택 필드. 실제 가격 계산은 별도 정책 확정 전까지 nullable로 둔다.
+
+Structured Output 사용 계획:
+
+- 백엔드는 OpenAI API 호출 시 테스트 케이스 초안 schema를 정의하고 Structured Output을 사용한다.
+- schema는 기존 TestCase/TestStep 타입과 매핑 가능한 형태로 유지한다.
+- Structured Output schema에는 `drafts`, `title`, `description`, `preconditions`, `priority`, `tags`, `steps`, `action`, `expectedResult`를 포함한다.
+- 모델 응답은 백엔드에서 다시 Zod 또는 동등한 validation으로 검증한다.
+- schema validation에 실패하면 프론트엔드에 초안을 전달하지 않고 fallback 메시지를 반환한다.
+- JSON mode만으로는 schema 일치가 보장되지 않으므로, 가능한 모델에서는 Structured Output을 우선 사용한다.
+
+에러 처리:
+
+- OpenAI API timeout: “AI 초안 생성에 시간이 오래 걸리고 있습니다. 잠시 후 다시 시도하세요.”
+- rate limit 또는 사용량 제한: “AI 생성 요청이 일시적으로 제한되었습니다. 잠시 후 다시 시도하세요.”
+- API Key 누락 또는 서버 설정 오류: “AI 생성 설정을 확인해야 합니다. 관리자에게 문의하세요.”
+- Structured Output validation 실패: “AI 응답 형식이 올바르지 않아 초안을 만들지 못했습니다. 다시 시도하세요.”
+- OpenAI refusal 또는 안전 정책상 응답 불가: “입력한 내용으로는 테스트 케이스 초안을 생성할 수 없습니다. 기능 설명을 조정해 다시 시도하세요.”
+- 네트워크 또는 알 수 없는 오류: “AI 초안 생성에 실패했습니다. 기존 rule-based 생성 또는 직접 작성으로 진행하세요.”
+
+보안 고려사항:
+
+- OpenAI API Key는 서버 환경 변수로만 관리한다.
+- API Key를 프론트엔드 번들, localStorage, sessionStorage, 클라이언트 로그에 남기지 않는다.
+- 백엔드 로그에는 사용자 입력 전체, OpenAI 응답 원문, API Key를 그대로 기록하지 않는다.
+- 요청 body 크기와 `maxDrafts` 상한을 둔다.
+- 인증/권한 도입 전까지는 실제 운영 데이터 또는 민감 정보를 입력하지 않는 개발/검증 용도로 제한한다.
+- 향후 인증 도입 후 workspace/project 권한을 확인한 뒤 AI 생성 API를 허용한다.
+- 사용자 입력에 포함될 수 있는 개인정보, 토큰, 비밀번호, 내부 URL 등 민감 정보 처리 정책이 필요하다.
+
+비용/사용량/응답 실패 고려사항:
+
+- `maxDrafts`, 입력 길이, 테스트 유형 수를 제한해 토큰 사용량을 통제한다.
+- 백엔드에서 요청 횟수, 성공/실패, 대략적인 token usage를 기록할 수 있게 한다.
+- 계정별/워크스페이스별 사용량 제한은 향후 인증/권한 이후 도입한다.
+- 같은 입력 조건으로 반복 생성할 때 캐시 또는 생성 이력 재사용 가능성을 검토한다.
+- OpenAI API 장애 또는 timeout 시 프론트엔드는 기존 rule-based generator fallback을 사용할 수 있어야 한다.
+- 응답 시간이 길어질 수 있으므로 loading 상태, timeout 메시지, 재시도 UX가 필요하다.
+
+저장 방식:
+
+- AI 생성 API는 TestCase를 직접 생성하지 않는다.
+- 프론트엔드는 응답받은 초안을 화면에 표시한다.
+- 사용자가 초안을 검토하고 선택한 뒤 기존 테스트 케이스 저장 API 또는 localStorage 저장 구조를 통해 저장한다.
+- 저장 시점에는 기존 TestCase validation을 동일하게 적용한다.
+
+완료 기준:
+
+- 프론트엔드가 OpenAI API Key 없이 백엔드 AI 생성 API를 호출한다.
+- 백엔드가 OpenAI API를 호출하고 Structured Output 기반 테스트 케이스 초안 JSON 배열을 반환한다.
+- 생성 결과가 기존 Generator 결과 화면에 표시된다.
+- 사용자가 선택한 초안만 테스트 케이스로 저장된다.
+- 저장 전 생성 결과가 TestCase로 자동 저장되지 않는다.
+- OpenAI API 실패, timeout, rate limit, schema validation 실패에 대한 fallback 메시지가 표시된다.
+- API Key가 프론트엔드 코드와 브라우저 저장소에 노출되지 않는다.
+- 비용/사용량 추적을 위한 최소 로그 또는 응답 metadata 설계가 준비된다.
+
+테스트 시나리오:
+
+- 기능 설명, 화면 유형, 테스트 유형을 입력하고 AI 초안을 생성한다.
+- 응답받은 초안이 제목, 설명, 사전 조건, 절차, 기대 결과를 포함한다.
+- 초안을 선택 저장하면 기존 TestCase 목록과 상세 화면에서 확인된다.
+- 생성만 하고 저장하지 않으면 TestCase 목록에 추가되지 않는다.
+- OpenAI API Key가 없는 서버 환경에서 fallback 메시지가 표시된다.
+- OpenAI API timeout 상황에서 재시도 가능한 오류 메시지가 표시된다.
+- Structured Output schema와 맞지 않는 응답은 저장 후보로 표시하지 않는다.
+- `maxDrafts`를 초과하는 요청은 validation error로 차단된다.
+- 긴 기능 설명 입력 시 서버가 요청 크기 제한 또는 validation error를 반환한다.
+
+리스크:
+
+- OpenAI API 비용이 사용량 증가에 따라 빠르게 커질 수 있다.
+- 생성된 테스트 케이스가 실제 제품 요구사항과 다를 수 있어 사용자 검토가 필수다.
+- Structured Output을 사용해도 도메인 품질과 정확성은 보장되지 않는다.
+- 개인정보나 내부 기밀 정보가 기능 설명에 포함될 수 있다.
+- 인증/권한 없이 운영 환경에 노출하면 워크스페이스별 사용량 통제가 어렵다.
+- 모델 응답 지연이 Generator UX를 느리게 만들 수 있다.
+- OpenAI API 장애 시 생성 기능 전체가 일시적으로 사용 불가할 수 있다.
+
 ### 테스트 실행
 
 - 사용자는 테스트 실행을 생성할 수 있어야 한다.
@@ -704,6 +875,12 @@ Status: TODO
 Status: TODO
 
 - 실제 OpenAI API 기반 테스트 케이스 생성
+- 백엔드 AI 생성 API: `POST /api/projects/:projectId/ai/test-case-drafts`
+- OpenAI API Key 서버 환경 변수 관리
+- Structured Output 기반 테스트 케이스 초안 JSON 반환
+- AI 응답 validation, timeout, rate limit, fallback 메시지 처리
+- AI 생성 초안 사용자 검토 후 선택 저장
+- 비용/사용량 추적 기반 마련
 - 요구사항 기반 테스트 케이스 초안 생성
 - AI 기반 테스트 케이스 추천 고도화
 - 실패 결과 요약
