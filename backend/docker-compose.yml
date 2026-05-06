@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: testops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: testops_dev
+      POSTGRES_USER: testops
+      POSTGRES_PASSWORD: testops
+    ports:
+      - "5432:5432"
+    volumes:
+      - testops_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U testops -d testops_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  testops_postgres_data:

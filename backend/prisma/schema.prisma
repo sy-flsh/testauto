@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProjectStatus {
+  active
+  paused
+  archived
+}
+
+enum Priority {
+  low
+  medium
+  high
+  critical
+}
+
+enum TestCaseStatus {
+  draft
+  ready
+  deprecated
+}
+
+enum TestRunStatus {
+  planned
+  in_progress
+  completed
+}
+
+enum TestResultStatus {
+  passed
+  failed
+  blocked
+  untested
+}
+
+enum TriageStatus {
+  none
+  needs_triage
+  bug_confirmed
+}
+
+enum DefectStatus {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+enum Severity {
+  low
+  medium
+  high
+  critical
+}
+
+enum RetestStatus {
+  not_ready
+  ready
+  passed
+  failed
+}
+
+enum QualityActionType {
+  triage
+  retest
+  investigate
+  release_risk
+  follow_up
+}
+
+enum QualityActionStatus {
+  open
+  in_progress
+  done
+  on_hold
+}
+
+enum ActivityEventType {
+  created
+  updated
+  deleted
+  status_changed
+  generated
+}
+
+model Workspace {
+  id              String          @id @default(cuid())
+  name            String
+  slug            String          @unique
+  description     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  projects        Project[]
+  testCases       TestCase[]
+  testRuns        TestRun[]
+  defects         Defect[]
+  qualityActions  QualityAction[]
+  activityEvents  ActivityEvent[]
+
+  @@index([updatedAt])
+}
+
+model Project {
+  id              String          @id @default(cuid())
+  workspaceId     String
+  key             String
+  name            String
+  description     String?
+  status          ProjectStatus   @default(active)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  workspace       Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  testCases       TestCase[]
+  testRuns        TestRun[]
+  defects         Defect[]
+  qualityActions  QualityAction[]
+  activityEvents  ActivityEvent[]
+
+  @@unique([workspaceId, key])
+  @@index([workspaceId])
+  @@index([status])
+}
+
+model TestCase {
+  id             String            @id @default(cuid())
+  workspaceId    String
+  projectId      String
+  title          String
+  description    String?
+  preconditions  String?
+  priority       Priority          @default(medium)
+  status         TestCaseStatus    @default(draft)
+  tags           String[]          @default([])
+  author         String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  workspace      Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  steps          TestStep[]
+  runResults     TestRunResult[]
+  defects        Defect[]          @relation("DefectTestCases")
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([status])
+  @@index([priority])
+  @@index([updatedAt])
+}
+
+model TestStep {
+  id             String    @id @default(cuid())
+  testCaseId     String
+  order          Int
+  action         String
+  expectedResult String
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  testCase       TestCase  @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@unique([testCaseId, order])
+  @@index([testCaseId])
+}
+
+model TestRun {
+  id          String            @id @default(cuid())
+  workspaceId String
+  projectId   String
+  name        String
+  status      TestRunStatus     @default(planned)
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdBy   String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  results     TestRunResult[]
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([status])
+  @@index([updatedAt])
+}
+
+model TestRunResult {
+  id            String            @id @default(cuid())
+  testRunId     String
+  testCaseId    String
+  status        TestResultStatus  @default(untested)
+  executedBy    String?
+  executedAt    DateTime?
+  note          String?
+  triageStatus  TriageStatus      @default(none)
+  blockedReason String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  testRun       TestRun           @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+  testCase      TestCase          @relation(fields: [testCaseId], references: [id], onDelete: Restrict)
+  defects       Defect[]          @relation("DefectRunResults")
+
+  @@unique([testRunId, testCaseId])
+  @@index([testRunId])
+  @@index([testCaseId])
+  @@index([status])
+}
+
+model Defect {
+  id               String          @id @default(cuid())
+  workspaceId      String
+  projectId        String
+  title            String
+  description      String?
+  status           DefectStatus    @default(open)
+  severity         Severity        @default(medium)
+  priority         Priority        @default(medium)
+  assignee         String?
+  releaseBlocking  Boolean         @default(false)
+  retestStatus     RetestStatus    @default(not_ready)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testCases        TestCase[]      @relation("DefectTestCases")
+  runResults       TestRunResult[] @relation("DefectRunResults")
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([status])
+  @@index([severity])
+  @@index([releaseBlocking])
+}
+
+model QualityAction {
+  id          String              @id @default(cuid())
+  workspaceId String
+  projectId   String
+  type        QualityActionType
+  title       String
+  description String?
+  status      QualityActionStatus @default(open)
+  priority    Priority            @default(medium)
+  assignee    String?
+  sourceType  String?
+  sourceId    String?
+  dueDate     DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([status])
+  @@index([priority])
+}
+
+model ActivityEvent {
+  id          String            @id @default(cuid())
+  workspaceId String
+  projectId   String?
+  type        ActivityEventType
+  entityType  String
+  entityId    String
+  actor       String?
+  message     String
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+  workspace   Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project     Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([projectId])
+  @@index([type])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

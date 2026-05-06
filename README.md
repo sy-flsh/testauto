@@ -1,6 +1,8 @@
 # TestOps Workspace MVP
 
-React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재는 백엔드 없이 mock data와 localStorage를 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
+React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재 프론트엔드는 mock data와 localStorage를 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
+
+Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안은 `backend/`에 추가되어 있습니다. 아직 기존 프론트엔드와 연결하지 않았으므로 localStorage 기반 사용 흐름은 그대로 유지됩니다.
 
 제품 방향성과 차별화 전략, Roadmap은 [docs/prd.md](docs/prd.md)를 참고하세요.
 
@@ -99,7 +101,7 @@ AI 초안 생성은 실제 OpenAI API를 호출하지 않으며 API Key와 백�
 
 ## 데이터 저장 방식
 
-현재는 DB 저장이 없습니다. 테스트 케이스는 localStorage에 저장됩니다.
+현재 프론트엔드는 DB에 연결되어 있지 않습니다. 테스트 케이스는 localStorage에 저장됩니다.
 
 - 워크스페이스, 프로젝트, 테스트 실행, 결함, QA 액션은 `src/data/mockData.ts`의 정적 mock data를 사용합니다.
 - 테스트 케이스는 최초 실행 시 `src/data/mockData.ts`의 mock data를 localStorage에 초기화한 뒤 localStorage 값을 우선 사용합니다.
@@ -107,7 +109,22 @@ AI 초안 생성은 실제 OpenAI API를 호출하지 않으며 API Key와 백�
 - AI Generator에서 선택 저장한 초안도 같은 테스트 케이스 localStorage 구조에 저장됩니다.
 - 앱 상태 일부는 Zustand store에서 관리합니다.
 - 현재 워크스페이스, 프로젝트, 검색어는 프론트엔드 상태입니다.
-- 백엔드 API, DB, 실제 OpenAI API 연동, API Key 관리는 아직 구현되지 않았습니다.
+- 백엔드 API 초안은 `backend/`에 있으나 아직 프론트엔드와 연결되지 않았습니다. 실제 OpenAI API 연동, API Key 관리는 아직 구현되지 않았습니다.
+
+## Backend
+
+백엔드 초안은 [backend/README.md](backend/README.md)를 참고하세요.
+
+구성:
+
+- Node.js
+- Express
+- TypeScript
+- Prisma
+- PostgreSQL
+- Docker Compose 기반 로컬 PostgreSQL
+
+현재 백엔드는 프론트엔드와 연결되어 있지 않습니다. 기존 localStorage 저장 구조와 화면 동작은 유지됩니다.
 
 ## 기술스택
 

@@ -129,6 +129,18 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 설정 변경 사항 localStorage 저장
 - 상단바 아바타에 사용자 정보 반영
 
+### 백엔드/API 초안
+
+- `backend/` 폴더 기반 Node.js + Express + TypeScript 서버 구조
+- PostgreSQL 기준 Prisma schema
+- Docker Compose 기반 로컬 PostgreSQL 실행 설정
+- Workspace, Project, TestCase, TestStep, TestRun, TestRunResult, Defect, QualityAction, ActivityEvent 모델 초안
+- Workspaces, Projects, TestCases, TestRuns, TestRunResults, Defects, QualityActions, ActivityEvents, Search REST API 초안
+- Zod 기반 요청 body validation
+- Prisma seed script
+- 백엔드 단독 실행 및 smoke test 문서
+- 아직 기존 프론트엔드와 API는 연결하지 않음
+
 ### UI/UX
 
 - Linear의 미니멀한 SaaS 톤
@@ -141,8 +153,6 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 아래 항목은 아직 완료로 보지 않는다.
 
-- 백엔드 API
-- DB 저장
 - 인증/로그인
 - 권한/역할 관리
 - 멤버 초대
@@ -155,12 +165,14 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - QA 액션 localStorage 저장
 - 코멘트/멘션/알림
 - 활동 로그
-- ActivityEvent 저장 및 조회
 - 첨부파일
 - 요구사항 관리
 - 릴리즈 엔티티 관리
 - Jira/GitHub/Slack 연동
 - 서버 동기화 및 충돌 처리
+- 프론트엔드 API 연동
+- localStorage에서 API/DB 기반 저장소로 전환
+- DB migration 파일 확정
 - 실제 OpenAI API 기반 테스트 케이스 생성/추천
 - AI 기반 실패 결과 요약
 - AI 기반 릴리즈 리스크 요약
@@ -267,10 +279,13 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ## 8. 데이터 저장 방식
 
-현재는 백엔드와 DB가 없다.
+현재 프론트엔드는 백엔드와 DB에 연결되어 있지 않다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으나, 기존 React/Vite 화면은 여전히 mock data와 localStorage 기반으로 동작한다.
 
 ### 현재 저장 계층
 
+- `backend/`
+  - PostgreSQL 기준 Prisma schema와 REST API 초안을 제공한다.
+  - 아직 프론트엔드와 연결하지 않았으므로 현재 화면 데이터의 source of truth는 아니다.
 - `src/data/mockData.ts`
   - 초기 mock data를 제공한다.
   - QA 액션과 일부 관계 데이터의 기준 데이터로 사용된다.
@@ -287,7 +302,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ### 현재 한계
 
-- 서버 동기화가 없다.
+- 프론트엔드 서버 동기화가 없다.
 - 사용자별 데이터 분리가 없다.
 - localStorage 데이터 스키마 마이그레이션이 제한적이다.
 - QA 액션은 아직 생성/수정/상태 변경이 가능한 저장 모델로 분리되지 않았다.
@@ -398,7 +413,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ### 백엔드/API/DB 전환
 
-이 섹션은 아직 구현되지 않은 백엔드와 DB 도입 계획이다. 현재 제품은 React + TypeScript + Vite 기반 프론트엔드 MVP이며, mock data와 localStorage로 주요 흐름을 검증한다. 다음 단계의 목표는 현재 localStorage 기반 데이터를 실제 DB에 저장할 수 있도록 Node.js + Express + TypeScript 백엔드, PostgreSQL DB, Prisma ORM 기반 API를 추가하는 것이다.
+이 섹션은 백엔드와 DB 도입 범위를 추적한다. 현재 제품의 프론트엔드는 React + TypeScript + Vite 기반 MVP이며, mock data와 localStorage로 주요 흐름을 검증한다. `backend/`에는 Node.js + Express + TypeScript 백엔드, PostgreSQL DB, Prisma ORM 기반 API 초안이 추가되었다. 다음 목표는 백엔드 단독 검증 후 프론트엔드 API adapter를 도입해 localStorage 기반 데이터를 단계적으로 API/DB 기반 저장소로 전환하는 것이다.
 
 백엔드 도입 목적:
 
@@ -503,14 +518,15 @@ localStorage 기반 구조에서 API/DB 기반 구조로 전환하는 단계:
 
 이번 Phase에서 구현할 범위:
 
-- Node.js + Express + TypeScript 백엔드 기본 구조
-- PostgreSQL 연결
-- Prisma schema와 migration
-- Workspace, Project, TestCase, TestStep, TestRun, TestRunResult, Defect, QualityAction, ActivityEvent 모델 초안
-- 주요 엔티티의 REST API 초안
-- seed data 생성
-- 백엔드 단독 CRUD 검증
-- 프론트엔드 API adapter 전환 준비
+- Node.js + Express + TypeScript 백엔드 기본 구조: 완료
+- Docker Compose 기반 PostgreSQL 로컬 실행 설정: 완료
+- Prisma schema: 완료
+- Workspace, Project, TestCase, TestStep, TestRun, TestRunResult, Defect, QualityAction, ActivityEvent 모델 초안: 완료
+- 주요 엔티티의 REST API 초안: 완료
+- seed data 생성: 완료
+- 백엔드 단독 typecheck/build 검증: 진행 필요
+- Prisma migration 파일 생성: 진행 필요
+- 프론트엔드 API adapter 전환 준비: 진행 필요
 
 이번 Phase에서 구현하지 않을 범위:
 
@@ -642,10 +658,12 @@ Status: Completed
 
 ### Phase 4: 백엔드 전환
 
-Status: TODO
+Status: Partially Completed
+
+완료:
 
 - Node.js + Express + TypeScript 백엔드 도입
-- PostgreSQL DB 도입
+- Docker Compose 기반 PostgreSQL 로컬 실행 설정
 - Prisma ORM 도입
 - Prisma schema 기반 DB 모델 설계
 - 워크스페이스/프로젝트 API
@@ -656,6 +674,14 @@ Status: TODO
 - 이슈 API
 - QA 액션 API
 - ActivityEvent API
+- Search API 초안
+- Prisma seed script
+
+TODO:
+
+- PostgreSQL DB migration 실행 및 migration 파일 확정
+- 백엔드 단독 typecheck/build 검증
+- 백엔드 단독 CRUD smoke test
 - 인증/권한은 이번 단계 제외
 - localStorage 저장소를 API 저장소로 교체
 - 실제 OpenAI API 연동은 이번 단계 제외
