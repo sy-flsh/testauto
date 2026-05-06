@@ -1,9 +1,15 @@
-import { defects, projects, testRunResults, testRuns } from '../../data/mockData'
+import type { Defect } from '../defects/types'
+import type { Project } from '../projects/types'
 import type { TestCase } from '../test-cases/types'
+import type { TestRun, TestRunResult } from '../test-runs/types'
 
 export function getWorkspaceMetrics(
   workspaceId: string,
   testCases: TestCase[],
+  projects: Project[],
+  testRuns: TestRun[],
+  testRunResults: TestRunResult[],
+  defects: Defect[],
   projectId?: string,
 ) {
   const scopedProjects = projects.filter((project) => project.workspaceId === workspaceId)

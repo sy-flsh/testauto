@@ -1,0 +1,72 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import {
+  defects,
+  projects,
+  testRunResults,
+  testRuns,
+  users,
+  workspaces,
+} from '../data/mockData'
+import type { Defect } from '../features/defects/types'
+import type { Project } from '../features/projects/types'
+import type { TestRun, TestRunResult } from '../features/test-runs/types'
+import type { User } from '../types/common'
+import type { Workspace } from '../features/workspaces/types'
+
+type DataState = {
+  users: User[]
+  workspaces: Workspace[]
+  projects: Project[]
+  testRuns: TestRun[]
+  testRunResults: TestRunResult[]
+  defects: Defect[]
+  updateUser: (userId: string, updater: (user: User) => User) => void
+  updateWorkspace: (workspaceId: string, updater: (workspace: Workspace) => Workspace) => void
+  createWorkspace: (workspace: Workspace) => void
+  createProject: (project: Project) => void
+  createTestRun: (testRun: TestRun) => void
+  createTestRunResult: (result: TestRunResult) => void
+  createDefect: (defect: Defect) => void
+  updateDefect: (defectId: string, updater: (defect: Defect) => Defect) => void
+}
+
+export const useDataStore = create<DataState>()(
+  persist(
+    (set) => ({
+      users,
+      workspaces,
+      projects,
+      testRuns,
+      testRunResults,
+      defects,
+      updateUser: (userId, updater) =>
+        set((state) => ({
+          users: state.users.map((user) => (user.id === userId ? updater(user) : user)),
+        })),
+      updateWorkspace: (workspaceId, updater) =>
+        set((state) => ({
+          workspaces: state.workspaces.map((workspace) =>
+            workspace.id === workspaceId ? updater(workspace) : workspace,
+          ),
+        })),
+      createWorkspace: (workspace) =>
+        set((state) => ({ workspaces: [...state.workspaces, workspace] })),
+      createProject: (project) =>
+        set((state) => ({ projects: [...state.projects, project] })),
+      createTestRun: (testRun) =>
+        set((state) => ({ testRuns: [...state.testRuns, testRun] })),
+      createTestRunResult: (result) =>
+        set((state) => ({ testRunResults: [...state.testRunResults, result] })),
+      createDefect: (defect) =>
+        set((state) => ({ defects: [...state.defects, defect] })),
+      updateDefect: (defectId, updater) =>
+        set((state) => ({
+          defects: state.defects.map((defect) =>
+            defect.id === defectId ? updater(defect) : defect,
+          ),
+        })),
+    }),
+    { name: 'testops-data-store' },
+  ),
+)

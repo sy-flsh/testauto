@@ -4,25 +4,46 @@ import { CommandCenterPage } from '../pages/CommandCenterPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { DefectDetailPage } from '../pages/DefectDetailPage'
 import { DefectsPage } from '../pages/DefectsPage'
+import { ForgotPasswordPage } from '../pages/ForgotPasswordPage'
+import { LoginPage } from '../pages/LoginPage'
 import { ProjectsPage } from '../pages/ProjectsPage'
 import { SearchPage } from '../pages/SearchPage'
+import { SettingsPage } from '../pages/SettingsPage'
 import { TestCaseDetailPage } from '../pages/TestCaseDetailPage'
 import { TestCasesPage } from '../pages/TestCasesPage'
 import { TestRunDetailPage } from '../pages/TestRunDetailPage'
 import { TestRunsPage } from '../pages/TestRunsPage'
 import { WorkspaceSelectPage } from '../pages/WorkspaceSelectPage'
+import { ProtectedRoute } from '../features/auth/ProtectedRoute'
 
 export function AppRouter() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/workspaces" replace />} />
-      <Route path="/workspaces" element={<WorkspaceSelectPage />} />
-      <Route path="/w/:workspaceId" element={<AppLayout />}>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route
+        path="/workspaces"
+        element={
+          <ProtectedRoute>
+            <WorkspaceSelectPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/w/:workspaceId"
+        element={
+          <ProtectedRoute>
+            <AppLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Navigate to="command-center" replace />} />
         <Route path="command-center" element={<CommandCenterPage />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="search" element={<SearchPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="projects/:projectId/dashboard" element={<DashboardPage />} />
         <Route path="projects/:projectId/command-center" element={<CommandCenterPage />} />
         <Route path="projects/:projectId/test-cases" element={<TestCasesPage />} />

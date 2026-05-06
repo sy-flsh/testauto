@@ -7,22 +7,22 @@ import type { Workspace } from '../features/workspaces/types'
 import type { User } from '../types/common'
 
 export const users: User[] = [
-  { id: 'u-1', name: 'Mina Park', email: 'mina@example.com', avatarLabel: 'MP' },
-  { id: 'u-2', name: 'Joon Kim', email: 'joon@example.com', avatarLabel: 'JK' },
-  { id: 'u-3', name: 'Alex Choi', email: 'alex@example.com', avatarLabel: 'AC' },
+  { id: 'u-1', name: '박민아', email: 'mina@example.com', avatarLabel: '민' },
+  { id: 'u-2', name: '김준', email: 'joon@example.com', avatarLabel: '준' },
+  { id: 'u-3', name: '최아름', email: 'alex@example.com', avatarLabel: '최' },
 ]
 
 export const workspaces: Workspace[] = [
   {
     id: 'w-qa',
-    name: 'QA Platform',
+    name: 'QA 플랫폼',
     slug: 'qa-platform',
     description: '웹/모바일 제품 품질을 통합 관리하는 워크스페이스',
     createdAt: '2026-04-01T09:00:00.000Z',
   },
   {
     id: 'w-commerce',
-    name: 'Commerce Lab',
+    name: '커머스 랩',
     slug: 'commerce-lab',
     description: '커머스 결제, 주문, 정산 테스트 자산',
     createdAt: '2026-04-08T09:00:00.000Z',
@@ -33,16 +33,16 @@ export const projects: Project[] = [
   {
     id: 'p-web',
     workspaceId: 'w-qa',
-    name: 'Customer Web',
+    name: '웹 서비스',
     key: 'WEB',
-    description: '고객 웹 서비스 회귀 테스트',
+    description: '웹 서비스 회귀 테스트',
     status: 'active',
     createdAt: '2026-04-02T09:00:00.000Z',
   },
   {
     id: 'p-mobile',
     workspaceId: 'w-qa',
-    name: 'Mobile App',
+    name: '모바일 앱',
     key: 'APP',
     description: 'iOS/Android 주요 시나리오',
     status: 'active',
@@ -51,7 +51,7 @@ export const projects: Project[] = [
   {
     id: 'p-order',
     workspaceId: 'w-commerce',
-    name: 'Order Flow',
+    name: '주문 플로우',
     key: 'ORD',
     description: '주문 생성부터 환불까지의 E2E 테스트',
     status: 'active',
@@ -69,7 +69,7 @@ export const testCases: TestCase[] = [
     preconditions: '활성 사용자 계정이 존재한다.',
     priority: 'critical',
     status: 'ready',
-    tags: ['auth', 'smoke'],
+    tags: ['로그인', '스모크'],
     createdBy: 'u-1',
     updatedAt: '2026-04-21T13:30:00.000Z',
     steps: [
@@ -86,7 +86,7 @@ export const testCases: TestCase[] = [
     description: '등록된 이메일로 재설정 링크가 발송된다.',
     priority: 'high',
     status: 'ready',
-    tags: ['auth', 'email'],
+    tags: ['로그인', '메일'],
     createdBy: 'u-2',
     updatedAt: '2026-04-20T11:00:00.000Z',
     steps: [
@@ -187,7 +187,7 @@ export const defects: Defect[] = [
     workspaceId: 'w-qa',
     projectId: 'p-web',
     title: '비밀번호 재설정 메일 발송이 5분 이상 지연됨',
-    description: '인증 메일 큐 지연으로 테스트 환경에서 재설정 링크 수신이 늦다.',
+    description: '인증 메일 처리 지연으로 테스트 환경에서 재설정 링크 수신이 늦다.',
     status: 'open',
     severity: 'major',
     priority: 'high',
@@ -223,7 +223,7 @@ export const qualityActions: QualityAction[] = [
     projectId: 'p-web',
     type: 'triage',
     title: '관리자 권한 테스트 차단 원인 분류',
-    description: '계정/권한 fixture 문제인지 제품 결함인지 오늘 안에 판정합니다.',
+    description: '계정/권한 테스트 데이터 문제인지 제품 이슈인지 오늘 안에 판정합니다.',
     status: 'open',
     priority: 'high',
     assignee: 'u-3',
@@ -238,7 +238,7 @@ export const qualityActions: QualityAction[] = [
     projectId: 'p-web',
     type: 'investigate',
     title: '비밀번호 재설정 메일 지연 원인 확인',
-    description: '메일 큐 지연이 릴리즈 차단 결함인지 개발팀과 확인합니다.',
+    description: '메일 처리 지연이 릴리즈 차단 이슈인지 개발팀과 확인합니다.',
     status: 'in_progress',
     priority: 'critical',
     assignee: 'u-2',

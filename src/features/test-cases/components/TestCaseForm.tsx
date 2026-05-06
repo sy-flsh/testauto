@@ -87,29 +87,29 @@ export function TestCaseForm({
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5">
+    <div className="workspace-panel p-5">
       <div className="mb-5 flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-950">
-            {mode === 'create' ? 'New test case' : 'Edit test case'}
+            {mode === 'create' ? '새 테스트 케이스' : '테스트 케이스 수정'}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Define the scenario, priority, and executable steps.
+            시나리오, 우선순위, 실행 절차를 입력합니다.
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={onCancel}>
-            Cancel
+            취소
           </Button>
           <Button variant="primary" onClick={handleSubmit}>
-            Save case
+            저장
           </Button>
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <label className="lg:col-span-2">
-          <span className="text-sm font-medium text-slate-700">Title</span>
+          <span className="text-sm font-medium text-slate-700">제목</span>
           <Input
             className="mt-1"
             value={values.title}
@@ -124,7 +124,7 @@ export function TestCaseForm({
         </label>
 
         <label>
-          <span className="text-sm font-medium text-slate-700">Status</span>
+          <span className="text-sm font-medium text-slate-700">상태</span>
           <Select
             className="mt-1 w-full"
             value={values.status}
@@ -135,14 +135,14 @@ export function TestCaseForm({
               }))
             }
           >
-            <option value="draft">Draft</option>
-            <option value="ready">Ready</option>
-            <option value="deprecated">Deprecated</option>
+            <option value="draft">초안</option>
+            <option value="ready">준비됨</option>
+            <option value="deprecated">사용 안 함</option>
           </Select>
         </label>
 
         <label>
-          <span className="text-sm font-medium text-slate-700">Priority</span>
+          <span className="text-sm font-medium text-slate-700">우선순위</span>
           <Select
             className="mt-1 w-full"
             value={values.priority}
@@ -153,15 +153,15 @@ export function TestCaseForm({
               }))
             }
           >
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-            <option value="critical">Critical</option>
+            <option value="low">낮음</option>
+            <option value="medium">보통</option>
+            <option value="high">높음</option>
+            <option value="critical">긴급</option>
           </Select>
         </label>
 
         <label className="lg:col-span-2">
-          <span className="text-sm font-medium text-slate-700">Description</span>
+          <span className="text-sm font-medium text-slate-700">설명</span>
           <Textarea
             className="mt-1"
             value={values.description}
@@ -175,7 +175,7 @@ export function TestCaseForm({
         </label>
 
         <label className="lg:col-span-2">
-          <span className="text-sm font-medium text-slate-700">Preconditions</span>
+          <span className="text-sm font-medium text-slate-700">사전조건</span>
           <Textarea
             className="mt-1"
             value={values.preconditions}
@@ -189,7 +189,7 @@ export function TestCaseForm({
         </label>
 
         <label className="lg:col-span-2">
-          <span className="text-sm font-medium text-slate-700">Tags</span>
+          <span className="text-sm font-medium text-slate-700">태그</span>
           <Input
             className="mt-1"
             value={values.tagsText}
@@ -199,7 +199,7 @@ export function TestCaseForm({
                 tagsText: event.target.value,
               }))
             }
-            placeholder="auth, smoke"
+            placeholder="로그인, 스모크"
           />
         </label>
       </div>
@@ -207,12 +207,12 @@ export function TestCaseForm({
       <div className="mt-6">
         <div className="mb-3 flex items-center justify-between">
           <div>
-            <h3 className="font-semibold text-slate-950">Steps</h3>
-            <p className="text-sm text-slate-500">Each step needs an action and expected result.</p>
+            <h3 className="font-semibold text-slate-950">절차</h3>
+            <p className="text-sm text-slate-500">각 단계에는 수행 내용과 기대 결과가 필요합니다.</p>
           </div>
           <Button variant="secondary" onClick={addStep}>
             <Plus size={15} />
-            Add step
+            단계 추가
           </Button>
         </div>
         {errors.steps ? (
@@ -220,9 +220,9 @@ export function TestCaseForm({
         ) : null}
         <div className="space-y-3">
           {values.steps.map((step, index) => (
-            <div key={step.id} className="rounded-md border border-slate-200 p-3">
+            <div key={step.id} className="workspace-panel-muted p-3">
               <div className="mb-3 flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-500">Step {index + 1}</p>
+                <p className="text-sm font-semibold text-slate-500">{index + 1}단계</p>
                 <Button
                   variant="ghost"
                   onClick={() => removeStep(step.id)}
@@ -230,13 +230,13 @@ export function TestCaseForm({
                   type="button"
                 >
                   <Trash2 size={15} />
-                  Remove
+                  삭제
                 </Button>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 <label>
                   <span className="text-xs font-semibold uppercase text-slate-400">
-                    Action
+                    수행 내용
                   </span>
                   <Textarea
                     className="mt-1 min-h-20"
@@ -253,7 +253,7 @@ export function TestCaseForm({
                 </label>
                 <label>
                   <span className="text-xs font-semibold uppercase text-slate-400">
-                    Expected result
+                    기대 결과
                   </span>
                   <Textarea
                     className="mt-1 min-h-20"

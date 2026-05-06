@@ -48,21 +48,21 @@ export function validateTestCaseForm(values: TestCaseFormValues) {
   const errors: TestCaseFormErrors = {}
 
   if (!values.title.trim()) {
-    errors.title = 'Title is required.'
+    errors.title = '제목을 입력해 주세요.'
   } else if (values.title.trim().length > 120) {
-    errors.title = 'Title must be 120 characters or less.'
+    errors.title = '제목은 120자 이하로 입력해 주세요.'
   }
 
   if (!values.steps.length) {
-    errors.steps = 'At least one step is required.'
+    errors.steps = '최소 1개 이상의 절차가 필요합니다.'
   }
 
   values.steps.forEach((step) => {
     if (!step.action.trim()) {
-      errors[`step-${step.id}-action`] = 'Action is required.'
+      errors[`step-${step.id}-action`] = '수행 내용을 입력해 주세요.'
     }
     if (!step.expectedResult.trim()) {
-      errors[`step-${step.id}-expected`] = 'Expected result is required.'
+      errors[`step-${step.id}-expected`] = '기대 결과를 입력해 주세요.'
     }
   })
 
@@ -105,9 +105,9 @@ export function canDeleteTestCase(testCaseId: string) {
   return {
     canDelete: !linkedRunResult && !linkedDefect,
     reason: linkedRunResult
-      ? 'This test case is linked to a test run result.'
+      ? '이 테스트 케이스는 테스트 실행 결과와 연결되어 있습니다.'
       : linkedDefect
-        ? 'This test case is linked to a defect.'
+        ? '이 테스트 케이스는 이슈와 연결되어 있습니다.'
         : undefined,
   }
 }

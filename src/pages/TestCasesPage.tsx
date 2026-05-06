@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
@@ -7,7 +7,7 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
-import { formatDate, userName } from '../lib/format'
+import { formatDate, toLabel, userName } from '../lib/format'
 import { useMemo, useState } from 'react'
 import { TestCaseForm } from '../features/test-cases/components/TestCaseForm'
 import { useTestCaseStore } from '../features/test-cases/store'
@@ -15,6 +15,7 @@ import { createTestCaseId } from '../features/test-cases/utils'
 
 export function TestCasesPage() {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const testCases = useTestCaseStore((state) => state.testCases)
@@ -22,7 +23,8 @@ export function TestCasesPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
-  const [isCreating, setIsCreating] = useState(false)
+  const [isCreatingManually, setIsCreatingManually] = useState(false)
+  const isCreating = isCreatingManually || searchParams.get('create') === 'case'
 
   const rows = useMemo(
     () =>
@@ -39,12 +41,18 @@ export function TestCasesPage() {
   return (
     <section>
       <PageHeader
-        title="Test cases"
+        title="테스트 케이스"
         description="사전조건, 절차, 기대결과, 우선순위를 관리합니다."
         actions={
-          <Button variant="primary" onClick={() => setIsCreating(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setIsCreatingManually(true)
+              setSearchParams({ create: 'case' })
+            }}
+          >
             <Plus size={16} />
-            New case
+            새 케이스
           </Button>
         }
       />
@@ -52,7 +60,10 @@ export function TestCasesPage() {
         <div className="mb-4">
           <TestCaseForm
             mode="create"
-            onCancel={() => setIsCreating(false)}
+            onCancel={() => {
+              setIsCreatingManually(false)
+              setSearchParams({})
+            }}
             onSubmit={(values) => {
               const id = createTestCaseId()
               createTestCase({
@@ -69,43 +80,44 @@ export function TestCasesPage() {
                 createdBy: 'u-1',
                 updatedAt: new Date().toISOString(),
               })
-              setIsCreating(false)
+              setIsCreatingManually(false)
+              setSearchParams({})
               navigate(`/w/${workspace.id}/projects/${project.id}/test-cases/${id}`)
             }}
           />
         </div>
       ) : null}
-      <div className="mb-3 flex flex-col gap-2 md:flex-row">
-        <Input placeholder="Search cases" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="mb-3 flex flex-col gap-2 rounded-lg border border-slate-200/70 bg-white p-3 shadow-[0_1px_1px_rgba(15,23,42,0.025)] md:flex-row">
+        <Input placeholder="케이스 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
         <Select value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="all">All status</option>
-          <option value="draft">Draft</option>
-          <option value="ready">Ready</option>
-          <option value="deprecated">Deprecated</option>
+          <option value="all">전체 상태</option>
+          <option value="draft">초안</option>
+          <option value="ready">준비됨</option>
+          <option value="deprecated">사용 안 함</option>
         </Select>
         <Select value={priority} onChange={(event) => setPriority(event.target.value)}>
-          <option value="all">All priority</option>
-          <option value="critical">Critical</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
+          <option value="all">전체 우선순위</option>
+          <option value="critical">긴급</option>
+          <option value="high">높음</option>
+          <option value="medium">보통</option>
+          <option value="low">낮음</option>
         </Select>
       </div>
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+      <div className="workspace-panel overflow-hidden">
+        <table className="workspace-table">
+          <thead>
             <tr>
-              <th className="px-4 py-3">Case</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Priority</th>
-              <th className="px-4 py-3">Owner</th>
-              <th className="px-4 py-3">Updated</th>
+              <th>케이스</th>
+              <th>상태</th>
+              <th>우선순위</th>
+              <th>작성자</th>
+              <th>수정일</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody>
             {rows.map((testCase) => (
-              <tr key={testCase.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3">
+              <tr key={testCase.id}>
+                <td>
                   <Link
                     to={`/w/${workspace.id}/projects/${project?.id}/test-cases/${testCase.id}`}
                     className="font-medium text-slate-950 hover:underline"
@@ -120,18 +132,18 @@ export function TestCasesPage() {
                     ))}
                   </div>
                 </td>
-                <td className="px-4 py-3">
+                <td>
                   <Badge tone={testCase.status === 'ready' ? 'green' : 'amber'}>
-                    {testCase.status}
+                    {toLabel(testCase.status)}
                   </Badge>
                 </td>
-                <td className="px-4 py-3">
+                <td>
                   <Badge tone={testCase.priority === 'critical' ? 'red' : 'blue'}>
-                    {testCase.priority}
+                    {toLabel(testCase.priority)}
                   </Badge>
                 </td>
-                <td className="px-4 py-3 text-slate-600">{userName(testCase.createdBy)}</td>
-                <td className="px-4 py-3 text-slate-500">{formatDate(testCase.updatedAt)}</td>
+                <td className="text-slate-600">{userName(testCase.createdBy)}</td>
+                <td className="text-slate-500">{formatDate(testCase.updatedAt)}</td>
               </tr>
             ))}
           </tbody>

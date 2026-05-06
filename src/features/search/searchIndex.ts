@@ -1,5 +1,8 @@
-import { defects, projects, qualityActions, testRuns } from '../../data/mockData'
+import { qualityActions } from '../../data/mockData'
+import type { Defect } from '../defects/types'
+import type { Project } from '../projects/types'
 import type { TestCase } from '../test-cases/types'
+import type { TestRun } from '../test-runs/types'
 
 export type SearchResult = {
   id: string
@@ -15,6 +18,9 @@ export function searchWorkspace(
   workspaceId: string,
   query: string,
   testCases: TestCase[],
+  projects: Project[],
+  testRuns: TestRun[],
+  defects: Defect[],
 ): SearchResult[] {
   const normalized = query.trim().toLowerCase()
   const workspaceProjects = projects.filter((project) => project.workspaceId === workspaceId)

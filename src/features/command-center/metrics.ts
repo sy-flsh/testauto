@@ -1,16 +1,19 @@
 import {
-  defects,
-  projects,
   qualityActions,
-  testRunResults,
-  testRuns,
   users,
 } from '../../data/mockData'
+import type { Defect } from '../defects/types'
+import type { Project } from '../projects/types'
 import type { TestCase } from '../test-cases/types'
+import type { TestRun, TestRunResult } from '../test-runs/types'
 
 export function getCommandCenterData(
   workspaceId: string,
   testCases: TestCase[],
+  projects: Project[],
+  testRuns: TestRun[],
+  testRunResults: TestRunResult[],
+  defects: Defect[],
   projectId?: string,
 ) {
   const scopedProjectIds = projects
