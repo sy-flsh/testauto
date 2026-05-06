@@ -155,6 +155,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - QA 액션 localStorage 저장
 - 코멘트/멘션/알림
 - 활동 로그
+- ActivityEvent 저장 및 조회
 - 첨부파일
 - 요구사항 관리
 - 릴리즈 엔티티 관리
@@ -395,6 +396,168 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 사용자는 프로필 이름, 이메일, 아바타 표시 텍스트를 수정할 수 있어야 한다.
 - 사용자는 워크스페이스 이름과 설명을 수정할 수 있어야 한다.
 
+### 백엔드/API/DB 전환
+
+이 섹션은 아직 구현되지 않은 백엔드와 DB 도입 계획이다. 현재 제품은 React + TypeScript + Vite 기반 프론트엔드 MVP이며, mock data와 localStorage로 주요 흐름을 검증한다. 다음 단계의 목표는 현재 localStorage 기반 데이터를 실제 DB에 저장할 수 있도록 Node.js + Express + TypeScript 백엔드, PostgreSQL DB, Prisma ORM 기반 API를 추가하는 것이다.
+
+백엔드 도입 목적:
+
+- 브라우저 localStorage에 흩어진 데이터를 서버 DB에 저장한다.
+- 워크스페이스/프로젝트 단위 QA 데이터를 여러 사용자와 환경에서 일관되게 조회할 수 있는 기반을 만든다.
+- 테스트 케이스, 테스트 절차, 테스트 실행, 실행 결과, 이슈, QA 액션의 관계를 DB 모델로 안정적으로 관리한다.
+- Dashboard, Command Center, Search가 브라우저별 상태가 아니라 서버 데이터 기준으로 동작할 수 있게 한다.
+- 향후 실제 OpenAI API 연동 시 API Key, 요청 검증, 사용량 제한, 생성 이력 저장을 프론트엔드 밖에서 처리할 수 있는 기반을 만든다.
+
+Node.js + TypeScript 백엔드를 선택하는 이유:
+
+- 프론트엔드가 이미 React + TypeScript + Vite 기반이므로 백엔드도 TypeScript로 작성해 언어와 개발 경험을 일관되게 유지한다.
+- API request/response 타입을 프론트엔드 도메인 타입과 맞추기 쉽다.
+- 프론트엔드와 백엔드 사이에 공유 가능한 타입, schema, validation 전략을 도입하기 쉽다.
+- React/Vite 프로젝트와 npm 기반 스크립트, lint, build, test 흐름을 통일할 수 있다.
+- Express는 REST API를 빠르게 구성하기 쉽고, 현재 MVP의 API 전환 범위에 충분하다.
+
+PostgreSQL을 DB로 선택하는 이유:
+
+- 협업 SaaS와 운영 도구에서 널리 쓰이는 범용 RDBMS다.
+- 워크스페이스, 프로젝트, 테스트 케이스, 실행 결과, 이슈처럼 관계가 많은 데이터를 안정적으로 표현할 수 있다.
+- 트랜잭션, 외래 키, 인덱스, 정렬, 필터링, 검색 확장에 적합하다.
+- JSON/JSONB 필드를 활용해 태그, 메타데이터, 향후 AI 생성 결과 같은 확장 데이터를 다룰 수 있다.
+- 개발 이후 운영 환경으로 전환할 때 SQLite보다 확장성과 운영 사례가 풍부하다.
+
+Prisma ORM을 사용하는 이유:
+
+- TypeScript 친화적인 ORM으로 모델 타입과 query 타입을 자동 생성할 수 있다.
+- Prisma schema를 기준으로 DB 모델과 migration을 명확히 관리할 수 있다.
+- PostgreSQL 관계 모델, enum, JSON 필드, relation query를 TypeScript 코드에서 다루기 쉽다.
+- 프론트엔드 타입과 API 응답 타입을 정렬하기 쉬워 localStorage store에서 API adapter로 전환할 때 비용을 줄인다.
+- seed data와 migration 흐름을 표준화하기 쉽다.
+
+저장해야 할 엔티티:
+
+- Workspace
+  - 워크스페이스 이름, slug, 설명, 생성일, 수정일을 저장한다.
+- Project
+  - 워크스페이스 하위 프로젝트, key, 이름, 설명, 상태, 생성일, 수정일을 저장한다.
+- TestCase
+  - 프로젝트 하위 테스트 케이스, 제목, 설명, 사전 조건, 우선순위, 상태, 태그, 작성자, 수정일을 저장한다.
+- TestStep
+  - 테스트 케이스 하위 절차, 순서, 수행 내용, 기대 결과를 저장한다.
+- TestRun
+  - 테스트 실행 세션, 이름, 상태, 시작일, 완료일, 생성자를 저장한다.
+- TestRunResult
+  - 테스트 실행별 케이스 결과, 결과 상태, 실행자, 실행일, 메모, triage 상태, 차단 사유, 연결 이슈를 저장한다.
+- Defect
+  - 이슈 제목, 설명, 상태, 심각도, 우선순위, 담당자, 릴리즈 차단 여부, 재테스트 상태, 연결 테스트 케이스를 저장한다.
+- QualityAction
+  - QA 운영 액션, 유형, 제목, 설명, 상태, 우선순위, 담당자, 원본 타입/ID, 기한, 생성일을 저장한다.
+- ActivityEvent
+  - 워크스페이스/프로젝트 내 주요 생성, 수정, 삭제, 상태 변경 이벤트를 저장한다.
+
+API 엔드포인트 초안:
+
+- `GET /api/workspaces`
+- `POST /api/workspaces`
+- `GET /api/workspaces/:workspaceId`
+- `PATCH /api/workspaces/:workspaceId`
+- `GET /api/workspaces/:workspaceId/projects`
+- `POST /api/workspaces/:workspaceId/projects`
+- `GET /api/projects/:projectId`
+- `PATCH /api/projects/:projectId`
+- `DELETE /api/projects/:projectId`
+- `GET /api/projects/:projectId/test-cases`
+- `POST /api/projects/:projectId/test-cases`
+- `GET /api/test-cases/:testCaseId`
+- `PATCH /api/test-cases/:testCaseId`
+- `DELETE /api/test-cases/:testCaseId`
+- `GET /api/projects/:projectId/test-runs`
+- `POST /api/projects/:projectId/test-runs`
+- `GET /api/test-runs/:testRunId`
+- `PATCH /api/test-runs/:testRunId`
+- `DELETE /api/test-runs/:testRunId`
+- `POST /api/test-runs/:testRunId/results`
+- `PATCH /api/test-run-results/:resultId`
+- `DELETE /api/test-run-results/:resultId`
+- `GET /api/projects/:projectId/defects`
+- `POST /api/projects/:projectId/defects`
+- `GET /api/defects/:defectId`
+- `PATCH /api/defects/:defectId`
+- `DELETE /api/defects/:defectId`
+- `GET /api/projects/:projectId/quality-actions`
+- `POST /api/projects/:projectId/quality-actions`
+- `PATCH /api/quality-actions/:actionId`
+- `GET /api/projects/:projectId/activity-events`
+- `GET /api/workspaces/:workspaceId/search?q=:query`
+
+localStorage 기반 구조에서 API/DB 기반 구조로 전환하는 단계:
+
+1. Node.js + Express + TypeScript 백엔드 프로젝트 구조를 추가한다.
+2. PostgreSQL 연결과 Prisma schema/migration 환경을 구성한다.
+3. Workspace, Project, TestCase, TestStep 모델과 API를 먼저 구현한다.
+4. 기존 mock data를 Prisma seed data로 이관한다.
+5. 백엔드 단독 CRUD smoke test를 통과시킨다.
+6. 프론트엔드에 API client와 adapter 계층을 추가한다.
+7. Test Case CRUD를 localStorage store에서 API adapter 기반으로 전환한다.
+8. TestRun, TestRunResult, Defect, QualityAction, ActivityEvent API를 순차적으로 연결한다.
+9. Dashboard, Command Center, Search가 API 데이터 기준으로 동작하도록 전환한다.
+10. 전환 완료 후 localStorage write path는 제거하고, 필요하면 migration/fallback 읽기만 유지한다.
+
+이번 Phase에서 구현할 범위:
+
+- Node.js + Express + TypeScript 백엔드 기본 구조
+- PostgreSQL 연결
+- Prisma schema와 migration
+- Workspace, Project, TestCase, TestStep, TestRun, TestRunResult, Defect, QualityAction, ActivityEvent 모델 초안
+- 주요 엔티티의 REST API 초안
+- seed data 생성
+- 백엔드 단독 CRUD 검증
+- 프론트엔드 API adapter 전환 준비
+
+이번 Phase에서 구현하지 않을 범위:
+
+- 인증/권한
+- 실제 OpenAI API 연동
+- 배포 설정
+- 멤버 초대/역할 관리
+- 실시간 협업
+- 첨부파일 저장
+- AI 생성 이력 저장
+- 계정별 사용량 제한
+
+완료 기준:
+
+- 백엔드 서버가 로컬에서 실행된다.
+- PostgreSQL DB와 Prisma Client 연결이 동작한다.
+- Prisma migration으로 주요 엔티티 테이블을 생성할 수 있다.
+- seed data로 기본 Workspace, Project, TestCase, TestStep 데이터를 생성할 수 있다.
+- Workspace, Project, TestCase, TestStep의 목록/상세/생성/수정/삭제 API가 동작한다.
+- TestRun, TestRunResult, Defect, QualityAction, ActivityEvent의 최소 목록/생성 API가 동작한다.
+- API 응답 구조가 기존 프론트엔드 TypeScript 도메인 타입과 매핑 가능하다.
+- 인증/권한, 실제 OpenAI API, 배포 설정이 제외 범위임이 문서에 유지된다.
+
+테스트 시나리오:
+
+- seed 실행 후 워크스페이스 목록을 조회한다.
+- 특정 워크스페이스의 프로젝트 목록을 조회한다.
+- 특정 프로젝트에 테스트 케이스를 생성한다.
+- 테스트 케이스 생성 시 테스트 절차가 함께 저장된다.
+- 테스트 케이스를 수정하면 제목, 우선순위, 태그, 절차 순서가 유지된다.
+- 테스트 케이스를 삭제하면 목록에서 제외된다.
+- 테스트 실행을 생성하고 실행 결과를 추가한다.
+- 이슈를 생성하고 테스트 케이스와 연결한다.
+- QA 액션을 생성하고 프로젝트 기준 목록에서 조회한다.
+- ActivityEvent가 주요 생성/수정 이벤트를 기록한다.
+- 워크스페이스 검색 API가 프로젝트, 테스트 케이스, 이슈를 반환한다.
+
+리스크:
+
+- localStorage와 API/DB 저장소가 병행되는 동안 데이터 출처가 혼동될 수 있다.
+- 기존 프론트엔드 타입과 Prisma/API 응답 타입이 어긋나면 adapter 비용이 커진다.
+- TestCase와 TestStep의 중첩 생성/수정에서 트랜잭션 처리가 필요하다.
+- PostgreSQL 로컬 개발 환경 구성이 SQLite보다 복잡하다.
+- 인증/권한이 없는 상태에서 API가 실제 운영 가능한 협업 기능처럼 오해될 수 있다.
+- ActivityEvent를 너무 넓게 설계하면 CRUD 구현보다 이벤트 기록 구현이 더 커질 수 있다.
+- 실제 OpenAI API 연동을 이번 Phase에 섞으면 API Key 관리와 사용량 제한 범위가 커질 수 있다.
+
 ## 10. 비기능 요구사항
 
 - UI는 Linear의 미니멀한 SaaS 톤을 유지해야 한다.
@@ -481,18 +644,22 @@ Status: Completed
 
 Status: TODO
 
-- FastAPI 또는 Django 백엔드 도입
-- DB 모델 설계
+- Node.js + Express + TypeScript 백엔드 도입
+- PostgreSQL DB 도입
+- Prisma ORM 도입
+- Prisma schema 기반 DB 모델 설계
 - 워크스페이스/프로젝트 API
 - 테스트 케이스 API
+- 테스트 절차 API
 - 테스트 실행 API
+- 테스트 실행 결과 API
 - 이슈 API
 - QA 액션 API
-- 인증/권한
+- ActivityEvent API
+- 인증/권한은 이번 단계 제외
 - localStorage 저장소를 API 저장소로 교체
-- OpenAI API 호출은 백엔드에서 수행
-- Structured Output 기반 테스트 케이스 JSON 응답 구조 검토
-- API Key가 프론트엔드에 노출되지 않는 보안 구조 설계
+- 실제 OpenAI API 연동은 이번 단계 제외
+- 배포 설정은 이번 단계 제외
 
 ### Phase 5: 협업 기능
 
