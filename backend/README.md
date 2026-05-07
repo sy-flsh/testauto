@@ -73,6 +73,7 @@ AI 테스트 케이스 초안 생성 예시:
 curl -X POST http://localhost:4000/api/projects/p-web/ai/test-case-drafts \
   -H "Content-Type: application/json" \
   -d '{
+    "featureName": "사용자 관리",
     "featureDescription": "관리자가 사용자를 생성하고 권한을 지정한다.",
     "screenType": "crud",
     "testTypes": ["happy_path"],

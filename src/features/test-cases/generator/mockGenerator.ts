@@ -32,16 +32,29 @@ function makeSteps(template: DraftTemplate['steps']) {
   }))
 }
 
-function createCrudTemplates(feature: string, testType: GeneratorTestType): DraftTemplate[] {
+function buildDescription(summary: string, requirement?: string) {
+  return requirement
+    ? `${summary} 입력한 상세 요구사항을 참고해 주요 동작과 결과를 확인한다.`
+    : summary
+}
+
+function createCrudTemplates(
+  feature: string,
+  testType: GeneratorTestType,
+  requirement?: string,
+): DraftTemplate[] {
   if (testType === 'exception') {
     return [
       {
-        title: `${feature} 저장 실패 예외를 확인한다`,
-        description: `${feature} 처리 중 필수 입력 누락이나 서버 오류 상황의 안내를 확인한다.`,
+        title: `${feature} 저장 실패 예외 확인`,
+        description: buildDescription(
+        `${feature} 처리 중 필수 입력 누락이나 실패 상황의 안내를 확인한다.`,
+          requirement,
+        ),
         preconditions: '사용자는 해당 기능에 접근할 수 있는 상태다.',
         steps: [
           {
-            action: `${feature} 생성 화면에서 필수값을 비운다`,
+            action: '생성 화면에서 필수값을 비운다',
             expectedResult: '저장 버튼이 비활성화되거나 필수 입력 안내가 표시된다',
           },
           {
@@ -60,8 +73,11 @@ function createCrudTemplates(feature: string, testType: GeneratorTestType): Draf
   if (testType === 'permission') {
     return [
       {
-        title: `${feature} 수정 권한이 없는 사용자는 변경할 수 없다`,
-        description: `${feature}에 대한 쓰기 권한이 없는 사용자의 접근 제어를 확인한다.`,
+        title: `${feature} 권한 제한 검증`,
+        description: buildDescription(
+        `${feature}에 대한 쓰기 권한이 없는 사용자의 접근 제어를 확인한다.`,
+          requirement,
+        ),
         preconditions: '읽기 전용 사용자 계정이 준비되어 있다.',
         steps: [
           {
@@ -84,8 +100,11 @@ function createCrudTemplates(feature: string, testType: GeneratorTestType): Draf
   if (testType === 'boundary') {
     return [
       {
-        title: `${feature} 입력값 길이 경계값을 검증한다`,
-        description: `${feature} 생성/수정 시 최소, 최대, 초과 입력값 처리 방식을 확인한다.`,
+        title: `${feature} 입력값 경계 검증`,
+        description: buildDescription(
+        `${feature} 생성/수정 시 최소, 최대, 초과 입력값 처리 방식을 확인한다.`,
+          requirement,
+        ),
         preconditions: '생성 또는 수정 가능한 계정으로 로그인되어 있다.',
         steps: [
           {
@@ -107,12 +126,15 @@ function createCrudTemplates(feature: string, testType: GeneratorTestType): Draf
 
   return [
     {
-      title: `${feature}를 생성하고 목록에서 확인할 수 있다`,
-      description: `${feature} 생성 후 목록과 상세 화면에 반영되는지 확인한다.`,
+      title: `${feature} 생성 후 목록 반영 확인`,
+      description: buildDescription(
+        `${feature} 생성 후 목록과 상세 화면에 반영되는지 확인한다.`,
+        requirement,
+      ),
       preconditions: '생성 권한이 있는 사용자로 로그인되어 있다.',
       steps: [
         {
-          action: `${feature} 생성 화면을 연다`,
+          action: '생성 화면을 연다',
           expectedResult: '입력 필드와 저장 버튼이 표시된다',
         },
         {
@@ -126,8 +148,11 @@ function createCrudTemplates(feature: string, testType: GeneratorTestType): Draf
       ],
     },
     {
-      title: `${feature}를 수정하고 변경 내용을 확인할 수 있다`,
-      description: `${feature} 상세에서 값을 수정한 뒤 변경 사항이 유지되는지 확인한다.`,
+      title: `${feature} 수정 내용 유지 확인`,
+      description: buildDescription(
+        `${feature} 상세에서 값을 수정한 뒤 변경 사항이 유지되는지 확인한다.`,
+        requirement,
+      ),
       preconditions: '수정 가능한 기존 데이터가 존재한다.',
       steps: [
         {
@@ -145,8 +170,11 @@ function createCrudTemplates(feature: string, testType: GeneratorTestType): Draf
       ],
     },
     {
-      title: `${feature}를 삭제할 수 있다`,
-      description: `${feature} 삭제 시 확인 절차와 목록 반영을 확인한다.`,
+      title: `${feature} 삭제 후 목록/검색 제외 확인`,
+      description: buildDescription(
+        `${feature} 삭제 시 확인 절차와 목록 반영을 확인한다.`,
+        requirement,
+      ),
       preconditions: '삭제 가능한 기존 데이터가 존재한다.',
       steps: [
         {
@@ -168,23 +196,27 @@ function createCrudTemplates(feature: string, testType: GeneratorTestType): Draf
 
 function createScreenTemplates(
   feature: string,
+  requirement: string,
   screenType: GeneratorScreenType,
   testType: GeneratorTestType,
 ): DraftTemplate[] {
-  if (screenType === 'crud') return createCrudTemplates(feature, testType)
+  if (screenType === 'crud') return createCrudTemplates(feature, testType, requirement)
 
   const testLabel = getTestTypeLabel(testType)
-  const baseTitle = `${feature} ${testLabel}를 확인한다`
+  const baseTitle = `${feature} ${testLabel} 확인`
 
   if (testType === 'exception') {
     return [
       {
-        title: `${feature} 예외 상황을 처리한다`,
-        description: `${feature}에서 잘못된 입력이나 처리 실패 시 사용자 안내와 데이터 보존을 확인한다.`,
+        title: `${feature} 예외 처리 확인`,
+        description: buildDescription(
+        `${feature}에서 잘못된 입력이나 처리 실패 시 사용자 안내와 데이터 보존을 확인한다.`,
+          requirement,
+        ),
         preconditions: '기능을 사용할 수 있는 계정과 기본 데이터가 준비되어 있다.',
         steps: [
           {
-            action: `${feature} 화면에서 유효하지 않은 값을 입력한다`,
+            action: '유효하지 않은 값을 입력한다',
             expectedResult: '오류 안내가 표시되고 주요 액션이 차단된다',
           },
           {
@@ -203,8 +235,11 @@ function createScreenTemplates(
   if (testType === 'permission') {
     return [
       {
-        title: `${feature} 접근 권한을 검증한다`,
-        description: `${feature}에서 사용자 권한에 따라 화면과 액션이 제한되는지 확인한다.`,
+        title: `${feature} 접근 권한 검증`,
+        description: buildDescription(
+        `${feature}에서 사용자 권한에 따라 화면과 액션이 제한되는지 확인한다.`,
+          requirement,
+        ),
         preconditions: '권한이 있는 계정과 권한이 없는 계정이 준비되어 있다.',
         steps: [
           {
@@ -227,8 +262,11 @@ function createScreenTemplates(
   if (testType === 'boundary') {
     return [
       {
-        title: `${feature} 경계값 입력을 검증한다`,
-        description: `${feature}에서 최소값, 최대값, 초과값 처리 방식을 확인한다.`,
+        title: `${feature} 경계값 입력 검증`,
+        description: buildDescription(
+        `${feature}에서 최소값, 최대값, 초과값 처리 방식을 확인한다.`,
+          requirement,
+        ),
         preconditions: '경계값을 입력하거나 조건을 변경할 수 있는 상태다.',
         steps: [
           {
@@ -249,10 +287,13 @@ function createScreenTemplates(
   }
 
   const templates: Record<GeneratorScreenType, DraftTemplate> = {
-    crud: createCrudTemplates(feature, testType)[0],
+    crud: createCrudTemplates(feature, testType, requirement)[0],
     fileUpload: {
       title: baseTitle,
-      description: `${feature}에서 파일 선택, 업로드 진행, 결과 안내를 확인한다.`,
+      description: buildDescription(
+        `${feature}에서 파일 선택, 업로드 진행, 결과 안내를 확인한다.`,
+        requirement,
+      ),
       preconditions: '업로드 가능한 파일과 업로드 권한이 준비되어 있다.',
       steps: [
         {
@@ -271,7 +312,10 @@ function createScreenTemplates(
     },
     searchFilter: {
       title: baseTitle,
-      description: `${feature}에서 검색어와 필터 조건에 맞는 결과가 표시되는지 확인한다.`,
+      description: buildDescription(
+        `${feature}에서 검색어와 필터 조건에 맞는 결과가 표시되는지 확인한다.`,
+        requirement,
+      ),
       preconditions: '검색 결과로 노출될 데이터가 여러 건 존재한다.',
       steps: [
         {
@@ -290,7 +334,10 @@ function createScreenTemplates(
     },
     loginPermission: {
       title: baseTitle,
-      description: `${feature}에서 인증 상태와 권한에 따른 접근 결과를 확인한다.`,
+      description: buildDescription(
+        `${feature}에서 인증 상태와 권한에 따른 접근 결과를 확인한다.`,
+        requirement,
+      ),
       preconditions: '권한이 다른 사용자 계정이 준비되어 있다.',
       steps: [
         {
@@ -309,7 +356,10 @@ function createScreenTemplates(
     },
     dashboard: {
       title: baseTitle,
-      description: `${feature} 대시보드의 핵심 지표, 목록, 빈 상태 표시를 확인한다.`,
+      description: buildDescription(
+        `${feature} 대시보드의 핵심 지표, 목록, 빈 상태 표시를 확인한다.`,
+        requirement,
+      ),
       preconditions: '지표 계산에 필요한 데이터가 준비되어 있다.',
       steps: [
         {
@@ -327,8 +377,11 @@ function createScreenTemplates(
       ],
     },
     notification: {
-      title: baseTitle,
-      description: `${feature} 알림의 발생 조건, 표시 내용, 확인 처리를 검증한다.`,
+      title: `${feature} 알림 동작 검증`,
+      description: buildDescription(
+        `${feature} 알림의 발생 조건, 표시 내용, 확인 처리를 검증한다.`,
+        requirement,
+      ),
       preconditions: '알림을 발생시킬 수 있는 조건이 준비되어 있다.',
       steps: [
         {
@@ -347,11 +400,14 @@ function createScreenTemplates(
     },
     general: {
       title: baseTitle,
-      description: `${feature}의 주요 사용자 흐름과 결과 상태를 확인한다.`,
+      description: buildDescription(
+        `${feature}의 주요 사용자 흐름과 결과 상태를 확인한다.`,
+        requirement,
+      ),
       preconditions: '기능을 사용할 수 있는 계정과 기본 데이터가 준비되어 있다.',
       steps: [
         {
-          action: `${feature} 화면에 접근한다`,
+          action: '기능 화면에 접근한다',
           expectedResult: '주요 입력 영역과 액션 버튼이 표시된다',
         },
         {
@@ -372,6 +428,7 @@ function createScreenTemplates(
 export function generateMockTestCaseDrafts(
   input: TestCaseGeneratorInput,
 ): GeneratedTestCaseDraft[] {
+  const featureName = input.featureName.trim()
   const featureDescription = input.featureDescription.trim()
   const screenLabel = getScreenTypeLabel(input.screenType)
   const testLabel = getTestTypeLabel(input.testType)
@@ -384,7 +441,12 @@ export function generateMockTestCaseDrafts(
     ]),
   )
 
-  return createScreenTemplates(featureDescription, input.screenType, input.testType).map(
+  return createScreenTemplates(
+    featureName,
+    featureDescription,
+    input.screenType,
+    input.testType,
+  ).map(
     (template, index) => ({
       draftId: createDraftId(index),
       title: template.title,
@@ -397,4 +459,3 @@ export function generateMockTestCaseDrafts(
     }),
   )
 }
-

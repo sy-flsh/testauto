@@ -14,7 +14,8 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - Command Center 기반 QA 액션 큐
 - 테스트 케이스 목록, 필터, 상세 화면
 - localStorage 기반 테스트 케이스 생성/수정/삭제
-- OpenAI API 기반 테스트 케이스 초안 생성 및 실패 시 rule-based fallback
+- 기능명과 상세 기능 설명 기반 OpenAI 테스트 케이스 초안 생성
+- AI 생성 실패 시 rule-based fallback
 - 테스트 실행 목록, 실행 결과 상세 화면
 - 결함 목록, 필터, 상세 화면
 - 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션 통합 검색
@@ -70,14 +71,14 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 현재 지원하는 동작:
 
 - 새 테스트 케이스 생성
-- 기능 설명과 화면 유형 기반 rule-based 테스트 케이스 초안 생성
+- 기능명과 상세 기능 설명 기반 테스트 케이스 초안 생성
 - 생성된 초안 선택/해제 및 현재 프로젝트 테스트 케이스로 저장
 - 기존 테스트 케이스 수정
 - 직접 생성했거나 실행 결과/결함에 연결되지 않은 테스트 케이스 삭제
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 생성/수정/삭제 결과 localStorage 저장
 
-AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. OpenAI API Key는 프론트엔드에 노출하지 않으며, API 실패나 설정 누락 시 기존 rule-based 생성 방식으로 fallback합니다.
+AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은 짧은 기능명을 기준으로 만들고, 상세 기능 설명은 description, preconditions, steps 생성에 참고합니다. OpenAI API Key는 프론트엔드에 노출하지 않으며, API 실패나 설정 누락 시 기존 rule-based 생성 방식으로 fallback합니다.
 
 ### Test Runs
 

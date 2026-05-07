@@ -30,6 +30,7 @@ import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import type { Priority } from '../types/common'
 
 type GeneratedInputSnapshot = {
+  featureName: string
   featureDescription: string
   screenType: GeneratorScreenType
   testType: GeneratorTestType
@@ -42,6 +43,7 @@ export function TestCaseGeneratorPage() {
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const createTestCase = useTestCaseStore((state) => state.createTestCase)
+  const [featureName, setFeatureName] = useState('')
   const [featureDescription, setFeatureDescription] = useState('')
   const [screenType, setScreenType] = useState<GeneratorScreenType>('crud')
   const [testType, setTestType] = useState<GeneratorTestType>('happyPath')
@@ -57,13 +59,14 @@ export function TestCaseGeneratorPage() {
 
   const currentInput = useMemo<GeneratedInputSnapshot>(
     () => ({
+      featureName: featureName.trim(),
       featureDescription: featureDescription.trim(),
       screenType,
       testType,
       defaultPriority,
       tagsText: tagsText.trim(),
     }),
-    [defaultPriority, featureDescription, screenType, tagsText, testType],
+    [defaultPriority, featureDescription, featureName, screenType, tagsText, testType],
   )
   const selectedDrafts = useMemo(
     () => drafts.filter((draft) => selectedDraftIds.includes(draft.draftId)),
@@ -80,6 +83,7 @@ export function TestCaseGeneratorPage() {
   function createFallbackDrafts(message: string) {
     const fallbackDrafts = generateMockTestCaseDrafts({
       featureDescription: currentInput.featureDescription,
+      featureName: currentInput.featureName,
       screenType: currentInput.screenType,
       testType: currentInput.testType,
       defaultPriority: currentInput.defaultPriority,
@@ -96,6 +100,15 @@ export function TestCaseGeneratorPage() {
 
   async function handleGenerate() {
     const trimmed = currentInput.featureDescription
+    const trimmedName = currentInput.featureName
+
+    if (trimmedName.length < 2) {
+      setError('기능명을 2자 이상 입력하세요.')
+      setNotice('')
+      setDrafts([])
+      setSelectedDraftIds([])
+      return
+    }
 
     if (trimmed.length < 5) {
       setError('기능 설명을 5자 이상 입력하세요.')
@@ -199,7 +212,22 @@ export function TestCaseGeneratorPage() {
 
           <div className="space-y-4">
             <label className="block">
-              <span className="text-sm font-medium text-slate-700">기능 설명</span>
+              <span className="text-sm font-medium text-slate-700">기능명</span>
+              <Input
+                className="mt-1"
+                value={featureName}
+                onChange={(event) => {
+                  setFeatureName(event.target.value)
+                  setError('')
+                }}
+                placeholder="예: 테스트 케이스 관리"
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-sm font-medium text-slate-700">
+                기능 설명
+              </span>
               <Textarea
                 className="mt-1 min-h-32"
                 value={featureDescription}
@@ -207,7 +235,7 @@ export function TestCaseGeneratorPage() {
                   setFeatureDescription(event.target.value)
                   setError('')
                 }}
-                placeholder="예: 관리자가 사용자 계정을 생성하고 권한을 지정한다"
+                placeholder="예: 사용자는 테스트 케이스를 생성, 수정, 삭제할 수 있어야 한다. 생성 시 제목, 우선순위, 절차를 입력한다."
               />
             </label>
 

@@ -88,12 +88,19 @@ export async function generateDraftsWithOpenAI(input: GenerateDraftsRequest) {
           role: "user",
           content: [
             `Locale: ${input.locale}`,
+            `Feature name: ${input.featureName}`,
             `Feature description: ${input.featureDescription}`,
             `Screen type: ${input.screenType}`,
             `Test types: ${input.testTypes.join(", ")}`,
             `Default priority: ${input.priority}`,
             `Tags: ${input.tags.join(", ") || "none"}`,
             `Maximum drafts: ${input.maxDrafts}`,
+            "Use the feature name as the main basis for test case titles.",
+            "Do not copy the full feature description into titles or step actions.",
+            "Aim for titles under 40 Korean characters when locale is ko.",
+            "Write natural titles ending with 확인 or 검증 when locale is ko.",
+            "Use the feature description only as requirement context for descriptions, preconditions, steps, and expected results.",
+            "Step actions must be short, concrete, executable sentences.",
             "Each draft must have a clear title, description, preconditions, draft status, tags, and ordered test steps."
           ].join("\n")
         }

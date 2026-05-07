@@ -13,6 +13,7 @@ export type GeneratorScreenType =
 export type GeneratorTestType = 'happyPath' | 'exception' | 'permission' | 'boundary'
 
 export type TestCaseGeneratorInput = {
+  featureName: string
   featureDescription: string
   screenType: GeneratorScreenType
   testType: GeneratorTestType

@@ -88,6 +88,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 사전 조건, 테스트 절차, 기대 결과 관리
 - 테스트 케이스 변경 사항 localStorage 저장
 - AI 테스트 케이스 초안 생성 화면
+- 기능명과 상세 기능 설명 분리 입력
 - 기능 설명, 화면 유형, 테스트 유형 기반 rule-based mock 초안 생성
 - OpenAI API 기반 테스트 케이스 초안 생성 API
 - AI 생성 API 실패 시 rule-based fallback
@@ -372,6 +373,9 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - OpenAI API 실패, 설정 누락, 네트워크 실패 시 rule-based fallback
 - fallback 안내 메시지 표시
 - 기능 설명 입력
+- 기능명 입력
+- 기능명은 테스트 케이스 제목 생성 기준으로 사용
+- 기능 설명은 상세 요구사항으로 description, preconditions, steps, expectedResult 생성에 참고
 - 화면 유형 선택: CRUD, 파일 업로드, 검색/필터, 로그인/권한, 대시보드, 알림, 일반 기능
 - 테스트 유형 선택: 정상 케이스, 예외 케이스, 권한 케이스, 경계값 케이스
 - 우선순위 기본값과 태그 입력
@@ -399,6 +403,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 목표:
 
 - 기능 설명, 화면 유형, 테스트 유형을 기반으로 테스트 케이스 초안 작성 시간을 줄인다.
+- 기능 설명 전체 문장을 제목에 반복하지 않고 짧은 기능명을 기준으로 자연스러운 제목을 생성한다.
 - rule-based generator보다 더 다양한 정상/예외/권한/경계값 케이스를 제안한다.
 - AI 생성 결과를 바로 저장하지 않고, 사용자가 검토하고 선택한 초안만 테스트 케이스로 저장한다.
 
@@ -412,6 +417,8 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 생성된 초안은 임시 결과이며, 사용자가 선택 저장하기 전까지 TestCase로 저장하지 않는다.
 - OpenAI API 호출 실패, rate limit, timeout, schema validation 실패, 네트워크 실패 시 기존 rule-based generator로 fallback한다.
 - fallback이 발생하면 사용자가 AI 생성 실패와 fallback 사용 여부를 알 수 있도록 안내 메시지를 보여준다.
+- 테스트 케이스 제목은 `featureName`을 기준으로 40자 이내를 목표로 작성한다.
+- `featureDescription` 전체 문장을 제목이나 step action에 그대로 복사하지 않는다.
 
 API endpoint 초안:
 
@@ -421,6 +428,7 @@ API endpoint 초안:
 
 ```json
 {
+  "featureName": "사용자 관리",
   "featureDescription": "관리자가 사용자를 생성, 수정, 비활성화할 수 있다.",
   "screenType": "crud",
   "testTypes": ["happy_path", "exception", "permission", "boundary"],
@@ -433,7 +441,8 @@ API endpoint 초안:
 
 요청 필드:
 
-- `featureDescription`: 사용자가 입력한 기능 설명. 필수.
+- `featureName`: 테스트 케이스 제목 생성 기준이 되는 짧은 기능명. 필수.
+- `featureDescription`: 사용자가 입력한 상세 요구사항 설명. 필수.
 - `screenType`: 화면 유형. `crud`, `file_upload`, `search_filter`, `auth_permission`, `dashboard`, `notification`, `general` 중 하나.
 - `testTypes`: 생성할 테스트 유형 배열. `happy_path`, `exception`, `permission`, `boundary` 중 하나 이상.
 - `priority`: 생성 초안의 기본 우선순위. `low`, `medium`, `high`, `critical` 중 하나.
@@ -496,6 +505,9 @@ Structured Output 사용 계획:
 - 백엔드는 OpenAI API 호출 시 테스트 케이스 초안 schema를 정의하고 Structured Output을 사용한다.
 - schema는 기존 TestCase/TestStep 타입과 매핑 가능한 형태로 유지한다.
 - Structured Output schema에는 `drafts`, `title`, `description`, `preconditions`, `priority`, `tags`, `steps`, `action`, `expectedResult`를 포함한다.
+- Structured Output schema에 `featureName`은 저장하지 않는다.
+- 생성 프롬프트에서는 `featureName`을 테스트 케이스 제목 생성 기준으로 사용한다.
+- `featureDescription`은 상세 요구사항 context로만 사용하고 제목/수행 내용에 원문을 반복하지 않는다.
 - 모델 응답은 백엔드에서 다시 Zod 또는 동등한 validation으로 검증한다.
 - schema validation에 실패하면 OpenAI 응답은 폐기하고 기존 rule-based generator 결과로 fallback한다.
 - Structured Output은 JSON Schema 준수를 목표로 사용한다. OpenAI 공식 문서 기준으로 Structured Outputs는 정의한 JSON Schema에 맞는 응답을 생성하도록 설계되어 있으며, JSON mode보다 schema adherence에 적합하다.
@@ -515,7 +527,7 @@ Structured Output 사용 계획:
 fallback 처리:
 
 - fallback은 기존 rule-based generator를 재사용한다.
-- fallback은 사용자가 입력한 `featureDescription`, `screenType`, `testTypes`, `priority`, `tags`를 동일하게 사용한다.
+- fallback은 사용자가 입력한 `featureName`, `featureDescription`, `screenType`, `testTypes`, `priority`, `tags`를 동일하게 사용한다.
 - fallback으로 생성된 초안의 `source`는 `rule_based_fallback`으로 표시한다.
 - fallback 초안도 AI 초안과 동일하게 사용자가 검토하고 선택한 뒤에만 저장한다.
 - fallback이 발생해도 저장 버튼을 막지 않는다.
@@ -575,7 +587,7 @@ fallback 처리:
 
 테스트 시나리오:
 
-- 기능 설명, 화면 유형, 테스트 유형을 입력하고 AI 초안을 생성한다.
+- 기능명, 기능 설명, 화면 유형, 테스트 유형을 입력하고 AI 초안을 생성한다.
 - 응답받은 초안이 제목, 설명, 사전 조건, 절차, 기대 결과를 포함한다.
 - 초안을 선택 저장하면 기존 TestCase 목록과 상세 화면에서 확인된다.
 - 생성만 하고 저장하지 않으면 TestCase 목록에 추가되지 않는다.

@@ -70,6 +70,7 @@ export async function generateAiTestCaseDrafts(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        featureName: input.featureName,
         featureDescription: input.featureDescription,
         screenType: screenTypeMap[input.screenType],
         testTypes: [testTypeMap[input.testType]],

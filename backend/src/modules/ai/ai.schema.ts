@@ -15,6 +15,7 @@ export const aiTestTypeSchema = z.enum(["happy_path", "exception", "permission",
 export const prioritySchema = z.enum(["low", "medium", "high", "critical"]);
 
 export const generateDraftsRequestSchema = z.object({
+  featureName: z.string().trim().min(2).max(80),
   featureDescription: z.string().trim().min(5).max(3000),
   screenType: aiScreenTypeSchema,
   testTypes: z.array(aiTestTypeSchema).min(1).max(4),
