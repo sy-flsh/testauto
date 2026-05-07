@@ -9,7 +9,7 @@ import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel } from '../lib/format'
 
-const colors = ['#059669', '#e11d48', '#d97706', '#64748b']
+const colors = ['#059669', '#e11d48', '#d97706', '#0ea5e9', '#64748b']
 
 export function DashboardPage() {
   const workspace = useCurrentWorkspace()

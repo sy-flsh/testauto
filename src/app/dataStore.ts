@@ -27,6 +27,10 @@ type DataState = {
   createProject: (project: Project) => void
   createTestRun: (testRun: TestRun) => void
   createTestRunResult: (result: TestRunResult) => void
+  updateTestRunResult: (
+    resultId: string,
+    updater: (result: TestRunResult) => TestRunResult,
+  ) => void
   createDefect: (defect: Defect) => void
   updateDefect: (defectId: string, updater: (defect: Defect) => Defect) => void
 }
@@ -58,6 +62,12 @@ export const useDataStore = create<DataState>()(
         set((state) => ({ testRuns: [...state.testRuns, testRun] })),
       createTestRunResult: (result) =>
         set((state) => ({ testRunResults: [...state.testRunResults, result] })),
+      updateTestRunResult: (resultId, updater) =>
+        set((state) => ({
+          testRunResults: state.testRunResults.map((result) =>
+            result.id === resultId ? updater(result) : result,
+          ),
+        })),
       createDefect: (defect) =>
         set((state) => ({ defects: [...state.defects, defect] })),
       updateDefect: (defectId, updater) =>

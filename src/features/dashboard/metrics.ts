@@ -32,7 +32,7 @@ export function getWorkspaceMetrics(
             100,
         )
       : 0,
-    resultsByStatus: ['passed', 'failed', 'blocked', 'untested'].map((status) => ({
+    resultsByStatus: ['passed', 'failed', 'blocked', 'skipped', 'untested'].map((status) => ({
       name: status,
       value: scopedResults.filter((result) => result.result === status).length,
     })),

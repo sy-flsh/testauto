@@ -30,8 +30,17 @@ function resultTone(result: TestResultStatus): StatusTone {
   if (result === 'passed') return 'green'
   if (result === 'failed') return 'red'
   if (result === 'blocked') return 'amber'
+  if (result === 'skipped') return 'blue'
   return 'gray'
 }
+
+const resultStatusOptions: TestResultStatus[] = [
+  'untested',
+  'passed',
+  'failed',
+  'blocked',
+  'skipped',
+]
 
 export function TestRunDetailPage() {
   const { runId } = useParams()
@@ -41,10 +50,12 @@ export function TestRunDetailPage() {
   const testRuns = useDataStore((state) => state.testRuns)
   const testRunResults = useDataStore((state) => state.testRunResults)
   const createTestRunResult = useDataStore((state) => state.createTestRunResult)
+  const updateTestRunResult = useDataStore((state) => state.updateTestRunResult)
   const testCases = useTestCaseStore((state) => state.testCases)
   const [isAddingResult, setIsAddingResult] = useState(false)
   const [selectedCaseId, setSelectedCaseId] = useState('')
   const [selectedResultId, setSelectedResultId] = useState('')
+  const [statusMenuResultId, setStatusMenuResultId] = useState('')
   const [resultStatus, setResultStatus] = useState<TestResultStatus>('passed')
   const [note, setNote] = useState('')
   const run = testRuns.find((item) => item.id === runId)
@@ -68,6 +79,7 @@ export function TestRunDetailPage() {
       passed: results.filter((result) => result.result === 'passed').length,
       failed: results.filter((result) => result.result === 'failed').length,
       blocked: results.filter((result) => result.result === 'blocked').length,
+      skipped: results.filter((result) => result.result === 'skipped').length,
       untested: results.filter((result) => result.result === 'untested').length,
     }),
     [results],
@@ -82,8 +94,35 @@ export function TestRunDetailPage() {
     { key: 'passed', label: '통과', value: resultSummary.passed, tone: 'green' },
     { key: 'failed', label: '실패', value: resultSummary.failed, tone: 'red' },
     { key: 'blocked', label: '차단', value: resultSummary.blocked, tone: 'amber' },
+    { key: 'skipped', label: '건너뜀', value: resultSummary.skipped, tone: 'blue' },
     { key: 'untested', label: '미실행', value: resultSummary.untested, tone: 'gray' },
   ]
+
+  function handleResultStatusChange(
+    resultId: string,
+    nextStatus: TestResultStatus,
+  ) {
+    updateTestRunResult(resultId, (current) => {
+      if (nextStatus === 'untested') {
+        return {
+          ...current,
+          result: nextStatus,
+          executedAt: undefined,
+          executedBy: undefined,
+          triageStatus: 'none',
+        }
+      }
+
+      return {
+        ...current,
+        result: nextStatus,
+        executedAt: new Date().toISOString(),
+        executedBy: current.executedBy ?? 'u-1',
+        triageStatus: nextStatus === 'failed' ? 'needs_triage' : 'none',
+      }
+    })
+    setStatusMenuResultId('')
+  }
 
   if (!run) {
     return <Navigate to={`/w/${workspace.id}/projects/${project?.id}/test-runs`} replace />
@@ -127,7 +166,7 @@ export function TestRunDetailPage() {
             {toLabel(run.status)}
           </Badge>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
           {summaryCards.map((item) => (
             <div
               key={item.key}
@@ -162,6 +201,7 @@ export function TestRunDetailPage() {
               <option value="passed">통과</option>
               <option value="failed">실패</option>
               <option value="blocked">차단</option>
+              <option value="skipped">건너뜀</option>
               <option value="untested">미실행</option>
             </Select>
             <Input
@@ -190,8 +230,9 @@ export function TestRunDetailPage() {
                     testRunId: run.id,
                     testCaseId: defaultCaseId,
                     result: resultStatus,
-                    executedBy: 'u-1',
-                    executedAt: new Date().toISOString(),
+                    executedBy: resultStatus === 'untested' ? undefined : 'u-1',
+                    executedAt:
+                      resultStatus === 'untested' ? undefined : new Date().toISOString(),
                     note: note.trim() || undefined,
                     triageStatus: resultStatus === 'failed' ? 'needs_triage' : 'none',
                     defectIds: [],
@@ -250,9 +291,43 @@ export function TestRunDetailPage() {
                       )}
                     </td>
                     <td>
-                      <Badge tone={resultTone(result.result)}>
-                        {toLabel(result.result)}
-                      </Badge>
+                      <div
+                        className="relative inline-flex"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <button
+                          className="inline-flex items-center rounded-md transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-200"
+                          type="button"
+                          onClick={() =>
+                            setStatusMenuResultId((current) =>
+                              current === result.id ? '' : result.id,
+                            )
+                          }
+                        >
+                          <Badge tone={resultTone(result.result)}>
+                            {toLabel(result.result)} ▾
+                          </Badge>
+                        </button>
+                        {statusMenuResultId === result.id ? (
+                          <div className="absolute left-0 top-8 z-20 w-32 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
+                            {resultStatusOptions.map((status) => (
+                              <button
+                                key={status}
+                                className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-sm transition hover:bg-slate-50 ${
+                                  status === result.result
+                                    ? 'font-semibold text-slate-950'
+                                    : 'text-slate-600'
+                                }`}
+                                type="button"
+                                onClick={() => handleResultStatusChange(result.id, status)}
+                              >
+                                <span>{toLabel(status)}</span>
+                                {status === result.result ? <span>✓</span> : null}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="text-slate-600">{userName(result.executedBy)}</td>
                     <td className="text-slate-500">{formatDate(result.executedAt)}</td>

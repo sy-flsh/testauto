@@ -1,5 +1,10 @@
 export type TestRunStatus = 'planned' | 'in_progress' | 'completed'
-export type TestResultStatus = 'untested' | 'passed' | 'failed' | 'blocked'
+export type TestResultStatus =
+  | 'untested'
+  | 'passed'
+  | 'failed'
+  | 'blocked'
+  | 'skipped'
 export type TriageStatus =
   | 'none'
   | 'needs_triage'

@@ -37,6 +37,7 @@ export function toLabel(value: string) {
     passed: '통과',
     failed: '실패',
     blocked: '차단',
+    skipped: '건너뜀',
     untested: '미실행',
     needs_triage: '확인 필요',
     bug_confirmed: '이슈 확인',

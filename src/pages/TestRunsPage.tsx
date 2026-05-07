@@ -340,8 +340,8 @@ export function TestRunsPage() {
                   {toLabel(run.status)}
                 </Badge>
               </div>
-              <div className="mt-4 grid grid-cols-4 gap-2 text-center text-sm">
-                {['passed', 'failed', 'blocked', 'untested'].map((status) => (
+              <div className="mt-4 grid grid-cols-2 gap-2 text-center text-sm md:grid-cols-5">
+                {['passed', 'failed', 'blocked', 'skipped', 'untested'].map((status) => (
                   <div key={status} className="rounded-md border border-slate-200/70 bg-slate-50/70 p-3">
                     <p className="font-semibold text-slate-950">
                       {results.filter((result) => result.result === status).length}
