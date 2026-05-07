@@ -80,7 +80,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 생성/수정/삭제 결과 localStorage 저장
 
-CSV 가져오기는 보안상 1차 버전에서 `.csv` 파일만 지원합니다. 기존 Excel 파일은 CSV로 저장한 뒤 업로드해야 하며, `.xlsx` 직접 업로드는 Future Scope로 분리합니다. 샘플 템플릿은 `/templates/test-cases-import-template.csv`에서 받을 수 있습니다.
+CSV 가져오기는 보안상 1차 버전에서 `.csv` 파일만 지원합니다. 기존 Excel 파일은 XLSX 템플릿에서 작성한 뒤 CSV로 내보내기하여 업로드해야 하며, `.xlsx` 직접 업로드는 Future Scope로 분리합니다. 템플릿은 `/templates/test-cases-import-template.csv`와 `/templates/test-case-import-template.xlsx`에서 받을 수 있습니다.
 
 지원 컬럼:
 

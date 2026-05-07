@@ -79,8 +79,8 @@ export function TestCaseCsvImportPanel({
         <div>
           <h2 className="text-lg font-semibold text-slate-950">CSV 가져오기</h2>
           <p className="mt-1 text-sm leading-6 text-slate-500">
-            Excel 파일은 CSV로 저장한 뒤 업로드하세요. .xlsx 직접 업로드는 이번
-            버전에서 지원하지 않습니다.
+            현재 업로드는 보안상 CSV 파일만 지원합니다. XLSX 템플릿은 작성용 예시
+            파일입니다. XLSX로 작성한 뒤 CSV로 내보내기하여 업로드해주세요.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -94,7 +94,7 @@ export function TestCaseCsvImportPanel({
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 text-center">
           <FileUp size={22} className="text-slate-500" />
           <span className="text-sm font-semibold text-slate-800">
-            CSV 파일 선택
+            CSV 업로드
           </span>
           <span className="text-xs text-slate-500">
             title/제목, priority/우선순위, status/상태, expectedResult/기대결과
@@ -140,8 +140,16 @@ export function TestCaseCsvImportPanel({
           <a
             className="inline-flex h-9 items-center rounded-md border border-slate-200/80 bg-white px-3 text-sm font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.025)] transition hover:border-slate-300 hover:bg-slate-50"
             href="/templates/test-cases-import-template.csv"
+            download
           >
-            샘플 CSV 다운로드
+            CSV 템플릿 다운로드
+          </a>
+          <a
+            className="inline-flex h-9 items-center rounded-md border border-slate-200/80 bg-white px-3 text-sm font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.025)] transition hover:border-slate-300 hover:bg-slate-50"
+            href="/templates/test-case-import-template.xlsx"
+            download
+          >
+            XLSX 템플릿 다운로드
           </a>
         </div>
         <div className="flex gap-2">
