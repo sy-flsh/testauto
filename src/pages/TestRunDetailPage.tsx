@@ -62,6 +62,28 @@ export function TestRunDetailPage() {
   const selectedTestCase = selectedResult
     ? testCases.find((item) => item.id === selectedResult.testCaseId)
     : undefined
+  const resultSummary = useMemo(
+    () => ({
+      total: results.length,
+      passed: results.filter((result) => result.result === 'passed').length,
+      failed: results.filter((result) => result.result === 'failed').length,
+      blocked: results.filter((result) => result.result === 'blocked').length,
+      untested: results.filter((result) => result.result === 'untested').length,
+    }),
+    [results],
+  )
+  const summaryCards: Array<{
+    key: string
+    label: string
+    value: number
+    tone: StatusTone
+  }> = [
+    { key: 'total', label: '전체', value: resultSummary.total, tone: 'blue' },
+    { key: 'passed', label: '통과', value: resultSummary.passed, tone: 'green' },
+    { key: 'failed', label: '실패', value: resultSummary.failed, tone: 'red' },
+    { key: 'blocked', label: '차단', value: resultSummary.blocked, tone: 'amber' },
+    { key: 'untested', label: '미실행', value: resultSummary.untested, tone: 'gray' },
+  ]
 
   if (!run) {
     return <Navigate to={`/w/${workspace.id}/projects/${project?.id}/test-runs`} replace />
@@ -78,6 +100,47 @@ export function TestRunDetailPage() {
           </Button>
         }
       />
+      <div className="workspace-panel mb-4 p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              실행 요약
+            </p>
+            <h2 className="mt-1 text-lg font-semibold text-slate-950">
+              {run.name}
+            </h2>
+            {run.description ? (
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
+                {run.description}
+              </p>
+            ) : null}
+          </div>
+          <Badge
+            tone={
+              run.status === 'completed'
+                ? 'green'
+                : run.status === 'in_progress'
+                  ? 'blue'
+                  : 'gray'
+            }
+          >
+            {toLabel(run.status)}
+          </Badge>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-5">
+          {summaryCards.map((item) => (
+            <div
+              key={item.key}
+              className="rounded-md border border-slate-200/70 bg-slate-50/70 p-3"
+            >
+              <Badge tone={item.tone}>{item.label}</Badge>
+              <p className="mt-3 text-2xl font-semibold text-slate-950">
+                {item.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
       {isAddingResult ? (
         <div className="workspace-panel mb-4 p-4">
           <div className="grid gap-3 lg:grid-cols-[1.2fr_160px_1fr_auto]">

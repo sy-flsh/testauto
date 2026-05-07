@@ -193,7 +193,7 @@ export function TestRunsPage() {
                     navigate(`/w/${workspace.id}/projects/${project.id}/test-runs/${runId}`)
                   }}
                 >
-                  저장
+                  테스트 실행 생성
                 </Button>
               </div>
             </div>
