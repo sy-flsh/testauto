@@ -5,6 +5,7 @@ import { loadStoredTestCases, saveStoredTestCases } from './storage'
 type TestCaseStore = {
   testCases: TestCase[]
   createTestCase: (testCase: TestCase) => void
+  createTestCases: (testCases: TestCase[]) => void
   updateTestCase: (testCaseId: string, updater: (testCase: TestCase) => TestCase) => void
   deleteTestCase: (testCaseId: string) => void
 }
@@ -19,6 +20,10 @@ export const useTestCaseStore = create<TestCaseStore>((set) => ({
   createTestCase: (testCase) =>
     set((state) => ({
       testCases: persist([...state.testCases, testCase]),
+    })),
+  createTestCases: (testCases) =>
+    set((state) => ({
+      testCases: persist([...state.testCases, ...testCases]),
     })),
   updateTestCase: (testCaseId, updater) =>
     set((state) => ({

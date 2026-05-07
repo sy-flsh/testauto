@@ -14,6 +14,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - Command Center 기반 QA 액션 큐
 - 테스트 케이스 목록, 필터, 상세 화면
 - localStorage 기반 테스트 케이스 생성/수정/삭제
+- CSV 가져오기를 통한 테스트 케이스 일괄 등록
 - 기능명과 상세 기능 설명 기반 OpenAI 테스트 케이스 초안 생성
 - AI 생성 실패 시 rule-based fallback
 - 테스트 실행 목록, 테스트 케이스 선택 기반 실행 생성, 실행 결과 상세 화면
@@ -71,12 +72,33 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 현재 지원하는 동작:
 
 - 새 테스트 케이스 생성
+- CSV 파일 업로드, 미리보기, 오류 행 검증, 정상 행 선택 가져오기
 - 기능명과 상세 기능 설명 기반 테스트 케이스 초안 생성
 - 생성된 초안 선택/해제 및 현재 프로젝트 테스트 케이스로 저장
 - 기존 테스트 케이스 수정
 - 직접 생성했거나 실행 결과/결함에 연결되지 않은 테스트 케이스 삭제
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 생성/수정/삭제 결과 localStorage 저장
+
+CSV 가져오기는 보안상 1차 버전에서 `.csv` 파일만 지원합니다. 기존 Excel 파일은 CSV로 저장한 뒤 업로드해야 하며, `.xlsx` 직접 업로드는 Future Scope로 분리합니다. 샘플 템플릿은 `/templates/test-cases-import-template.csv`에서 받을 수 있습니다.
+
+지원 컬럼:
+
+- `title` / `제목`
+- `description` / `설명`
+- `preconditions` / `사전조건`
+- `priority` / `우선순위`
+- `status` / `상태`
+- `tags` / `태그`
+- `step1_action` / `단계1_수행내용`
+- `step1_expected` / `단계1_기대결과`
+- `step2_action` / `단계2_수행내용`
+- `step2_expected` / `단계2_기대결과`
+- `step3_action` / `단계3_수행내용`
+- `step3_expected` / `단계3_기대결과`
+- `expectedResult` / `기대결과`
+
+필수 컬럼은 `title/제목`, `priority/우선순위`, `status/상태`, `expectedResult/기대결과`입니다. `priority`는 `critical`, `high`, `medium`, `low` 또는 `긴급`, `높음`, `보통`, `낮음`을 지원하고, `status`는 `draft`, `ready`, `deprecated` 또는 `초안`, `준비됨`, `사용 안 함`을 지원합니다.
 
 AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은 짧은 기능명을 기준으로 만들고, 상세 기능 설명은 description, preconditions, steps 생성에 참고합니다. OpenAI API Key는 프론트엔드에 노출하지 않으며, API 실패나 설정 누락 시 기존 rule-based 생성 방식으로 fallback합니다.
 
@@ -117,6 +139,7 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 - 테스트 실행과 테스트 실행 결과 생성 데이터는 Zustand persist 기반 localStorage에 저장됩니다.
 - 테스트 케이스는 최초 실행 시 `src/data/mockData.ts`의 mock data를 localStorage에 초기화한 뒤 localStorage 값을 우선 사용합니다.
 - localStorage key는 `testops-mvp:test-cases:v1`입니다.
+- CSV 가져오기로 저장한 테스트 케이스도 같은 localStorage 구조에 저장됩니다.
 - AI Generator에서 선택 저장한 초안도 같은 테스트 케이스 localStorage 구조에 저장됩니다.
 - 앱 상태 일부는 Zustand store에서 관리합니다.
 - 현재 워크스페이스, 프로젝트, 검색어는 프론트엔드 상태입니다.
@@ -171,7 +194,7 @@ src/
     defects/            # 결함 타입
     projects/           # 프로젝트 타입
     search/             # 통합 검색 인덱스
-    test-cases/         # 테스트 케이스 타입, localStorage store, CRUD 폼
+    test-cases/         # 테스트 케이스 타입, localStorage store, CRUD 폼, CSV 가져오기
     test-runs/          # 테스트 실행 타입
     workspaces/         # 워크스페이스 타입
 

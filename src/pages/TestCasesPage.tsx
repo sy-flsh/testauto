@@ -1,4 +1,4 @@
-import { Plus, Sparkles } from 'lucide-react'
+import { FileUp, Plus, Sparkles } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -10,6 +10,7 @@ import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel, userName } from '../lib/format'
 import { useMemo, useState } from 'react'
 import { TestCaseForm } from '../features/test-cases/components/TestCaseForm'
+import { TestCaseCsvImportPanel } from '../features/test-cases/import/TestCaseCsvImportPanel'
 import { useTestCaseStore } from '../features/test-cases/store'
 import { createTestCaseId } from '../features/test-cases/utils'
 
@@ -20,10 +21,12 @@ export function TestCasesPage() {
   const project = useCurrentProject()
   const testCases = useTestCaseStore((state) => state.testCases)
   const createTestCase = useTestCaseStore((state) => state.createTestCase)
+  const createTestCases = useTestCaseStore((state) => state.createTestCases)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
   const [isCreatingManually, setIsCreatingManually] = useState(false)
+  const [isImportingCsv, setIsImportingCsv] = useState(false)
   const isCreating = isCreatingManually || searchParams.get('create') === 'case'
 
   const rows = useMemo(
@@ -48,7 +51,19 @@ export function TestCasesPage() {
             <Button
               variant="secondary"
               onClick={() => {
+                setIsImportingCsv(true)
+                setIsCreatingManually(false)
+                setSearchParams({})
+              }}
+            >
+              <FileUp size={16} />
+              CSV 가져오기
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
                 if (!project) return
+                setIsImportingCsv(false)
                 navigate(`/w/${workspace.id}/projects/${project.id}/test-cases/generator`)
               }}
             >
@@ -58,6 +73,7 @@ export function TestCasesPage() {
             <Button
               variant="primary"
               onClick={() => {
+                setIsImportingCsv(false)
                 setIsCreatingManually(true)
                 setSearchParams({ create: 'case' })
               }}
@@ -68,6 +84,17 @@ export function TestCasesPage() {
           </div>
         }
       />
+      {isImportingCsv && project ? (
+        <TestCaseCsvImportPanel
+          workspaceId={workspace.id}
+          projectId={project.id}
+          onCancel={() => setIsImportingCsv(false)}
+          onImport={(importedCases) => {
+            createTestCases(importedCases)
+            setIsImportingCsv(false)
+          }}
+        />
+      ) : null}
       {isCreating && project ? (
         <div className="mb-4">
           <TestCaseForm
