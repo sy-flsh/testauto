@@ -29,5 +29,5 @@ export type GeneratedTestCaseDraft = {
   status: 'draft'
   tags: string[]
   steps: TestStep[]
+  source?: 'openai' | 'rule_based' | 'rule_based_fallback'
 }
-

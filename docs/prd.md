@@ -4,7 +4,7 @@
 
 TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크스페이스다. 단순 테스트 케이스 저장소가 아니라, 워크스페이스와 프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션, 릴리즈 리스크를 한 곳에서 확인하고 관리하는 것을 목표로 한다.
 
-현재 제품은 React, TypeScript, Vite, Tailwind CSS 기반의 프론트엔드 MVP다. 백엔드, DB, 인증은 아직 없으며 mock data와 localStorage 기반 상태 저장으로 주요 사용 흐름을 검증한다.
+현재 제품은 React, TypeScript, Vite, Tailwind CSS 기반의 프론트엔드 MVP다. 백엔드 초안은 추가되어 있으며 AI 테스트 케이스 초안 생성 API만 프론트엔드와 연결되어 있다. 인증과 DB 기반 프론트 저장 전환은 아직 없으며 mock data와 localStorage 기반 상태 저장으로 주요 사용 흐름을 검증한다.
 
 제품 정의:
 
@@ -89,6 +89,8 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 테스트 케이스 변경 사항 localStorage 저장
 - AI 테스트 케이스 초안 생성 화면
 - 기능 설명, 화면 유형, 테스트 유형 기반 rule-based mock 초안 생성
+- OpenAI API 기반 테스트 케이스 초안 생성 API
+- AI 생성 API 실패 시 rule-based fallback
 - 생성된 초안 선택 저장 및 기존 테스트 케이스 localStorage 저장 구조 반영
 
 ### 테스트 실행
@@ -139,7 +141,8 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - Zod 기반 요청 body validation
 - Prisma seed script
 - 백엔드 단독 실행 및 smoke test 문서
-- 아직 기존 프론트엔드와 API는 연결하지 않음
+- AI 테스트 케이스 초안 생성 API는 프론트엔드 Generator 화면과 연결
+- TestCase CRUD, Dashboard, Search 등 기존 저장 흐름은 아직 API로 전환하지 않음
 
 ### UI/UX
 
@@ -170,10 +173,12 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 릴리즈 엔티티 관리
 - Jira/GitHub/Slack 연동
 - 서버 동기화 및 충돌 처리
-- 프론트엔드 API 연동
+- 프론트엔드 TestCase CRUD API 연동
 - localStorage에서 API/DB 기반 저장소로 전환
 - DB migration 파일 확정
-- 실제 OpenAI API 기반 테스트 케이스 생성/추천
+- AI 생성 이력 저장
+- 계정별/워크스페이스별 AI 사용량 제한
+- OpenAI API 기반 테스트 케이스 추천 고도화
 - AI 기반 실패 결과 요약
 - AI 기반 릴리즈 리스크 요약
 
@@ -279,13 +284,14 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ## 8. 데이터 저장 방식
 
-현재 프론트엔드는 백엔드와 DB에 연결되어 있지 않다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으나, 기존 React/Vite 화면은 여전히 mock data와 localStorage 기반으로 동작한다.
+현재 프론트엔드는 AI 테스트 케이스 초안 생성 API만 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으나, 기존 React/Vite 화면의 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
 
 ### 현재 저장 계층
 
 - `backend/`
   - PostgreSQL 기준 Prisma schema와 REST API 초안을 제공한다.
-  - 아직 프론트엔드와 연결하지 않았으므로 현재 화면 데이터의 source of truth는 아니다.
+  - AI 테스트 케이스 초안 생성 API만 프론트엔드와 연결되어 있다.
+  - TestCase CRUD 저장 흐름의 source of truth는 아직 localStorage다.
 - `src/data/mockData.ts`
   - 초기 mock data를 제공한다.
   - QA 액션과 일부 관계 데이터의 기준 데이터로 사용된다.
@@ -362,6 +368,9 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 - AI Generator UI
 - rule-based mock generator
+- OpenAI API 기반 생성 API 호출
+- OpenAI API 실패, 설정 누락, 네트워크 실패 시 rule-based fallback
+- fallback 안내 메시지 표시
 - 기능 설명 입력
 - 화면 유형 선택: CRUD, 파일 업로드, 검색/필터, 로그인/권한, 대시보드, 알림, 일반 기능
 - 테스트 유형 선택: 정상 케이스, 예외 케이스, 권한 케이스, 경계값 케이스
@@ -374,13 +383,10 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 아직 구현하지 않을 범위:
 
-- 실제 OpenAI API 연동
-- AI 생성 백엔드 API
-- API Key 관리
-- 계정별 사용량 제한
+- 계정별/워크스페이스별 실제 사용량 제한
 - AI 생성 이력 저장
 
-향후 백엔드 연동 시 고려사항:
+운영 고려사항:
 
 - API Key는 프론트엔드에 노출하지 않는다.
 - 백엔드에서 OpenAI API를 호출한다.
@@ -388,7 +394,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ### OpenAI API 기반 테스트 케이스 생성
 
-이 섹션은 아직 구현되지 않은 실제 AI 생성 기능의 PRD다. 현재 구현된 AI Generator는 rule-based mock generator이며, 실제 OpenAI API를 호출하지 않는다. 다음 단계의 목표는 현재 Generator UI와 저장 흐름을 유지하면서 생성 로직만 백엔드 기반 OpenAI API 호출로 확장하는 것이다.
+이 섹션은 실제 AI 생성 기능의 PRD다. 현재 구현된 AI Generator는 백엔드 AI 생성 API를 먼저 호출하고, OpenAI API 설정 누락/응답 실패/네트워크 실패 시 기존 rule-based generator로 fallback한다. TestCase 저장은 여전히 사용자가 초안을 검토하고 선택한 뒤 기존 localStorage 저장 흐름으로 처리한다.
 
 목표:
 
@@ -595,15 +601,10 @@ fallback 처리:
 
 이번 단계에서 구현하지 않을 범위:
 
-- 실제 OpenAI API 연동
-- OpenAI SDK 설치
-- 백엔드 AI 생성 API 구현
 - `.env` 수정
-- `.env.example` 수정
 - API Key 발급/저장/회전 절차 구현
 - 계정별/워크스페이스별 실제 사용량 제한 구현
 - AI 생성 이력 DB 저장
-- 프론트엔드 Generator UI 변경
 - localStorage 저장 구조 변경
 
 ### 테스트 실행

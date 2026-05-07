@@ -2,7 +2,7 @@
 
 Node.js, Express, TypeScript, Prisma, PostgreSQL 기반 TestOps Workspace 백엔드입니다.
 
-현재 백엔드는 프론트엔드와 아직 연결되어 있지 않습니다. 기존 React/Vite 앱의 localStorage 흐름은 그대로 유지됩니다.
+현재 백엔드는 AI 테스트 케이스 초안 생성 API만 프론트엔드 Generator 화면과 연결되어 있습니다. 기존 React/Vite 앱의 테스트 케이스 저장 흐름은 localStorage를 유지합니다.
 
 ## 구성
 
@@ -19,6 +19,8 @@ Node.js, Express, TypeScript, Prisma, PostgreSQL 기반 TestOps Workspace 백엔
 ```bash
 cp .env.example .env
 ```
+
+OpenAI API 기반 테스트 케이스 초안 생성을 사용하려면 백엔드 `.env`에 `OPENAI_API_KEY`를 설정합니다. 키가 없거나 API 호출이 실패하면 프론트엔드는 기존 rule-based 생성 방식으로 fallback합니다.
 
 ## PostgreSQL 실행
 
@@ -65,6 +67,22 @@ curl http://localhost:4000/api/projects/p-web/test-cases
 curl "http://localhost:4000/api/workspaces/w-qa/search?q=로그인"
 ```
 
+AI 테스트 케이스 초안 생성 예시:
+
+```bash
+curl -X POST http://localhost:4000/api/projects/p-web/ai/test-case-drafts \
+  -H "Content-Type: application/json" \
+  -d '{
+    "featureDescription": "관리자가 사용자를 생성하고 권한을 지정한다.",
+    "screenType": "crud",
+    "testTypes": ["happy_path"],
+    "priority": "medium",
+    "tags": ["admin", "user"],
+    "maxDrafts": 3,
+    "locale": "ko"
+  }'
+```
+
 테스트 케이스 생성 예시:
 
 ```bash
@@ -93,8 +111,7 @@ curl -X POST http://localhost:4000/api/projects/p-web/test-cases \
 
 ## 현재 제외 범위
 
-- 프론트엔드 API 연결
+- 테스트 케이스 CRUD API 전환
 - 인증/권한
-- 실제 OpenAI API 연동
 - 배포 설정
 - 기존 localStorage write path 제거

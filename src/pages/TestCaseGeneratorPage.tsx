@@ -15,6 +15,7 @@ import {
   screenTypeOptions,
   testTypeOptions,
 } from '../features/test-cases/generator/options'
+import { generateAiTestCaseDrafts } from '../features/test-cases/generator/api'
 import { generateMockTestCaseDrafts } from '../features/test-cases/generator/mockGenerator'
 import { draftToTestCase } from '../features/test-cases/generator/toTestCase'
 import type {
@@ -51,6 +52,8 @@ export function TestCaseGeneratorPage() {
   const [lastGeneratedInput, setLastGeneratedInput] =
     useState<GeneratedInputSnapshot | null>(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [isGenerating, setIsGenerating] = useState(false)
 
   const currentInput = useMemo<GeneratedInputSnapshot>(
     () => ({
@@ -74,28 +77,62 @@ export function TestCaseGeneratorPage() {
     return <Navigate to={`/w/${workspace.id}/projects`} replace />
   }
 
-  function handleGenerate() {
+  function createFallbackDrafts(message: string) {
+    const fallbackDrafts = generateMockTestCaseDrafts({
+      featureDescription: currentInput.featureDescription,
+      screenType: currentInput.screenType,
+      testType: currentInput.testType,
+      defaultPriority: currentInput.defaultPriority,
+      tagsText: currentInput.tagsText,
+    }).map((draft) => ({
+      ...draft,
+      source: 'rule_based_fallback' as const,
+    }))
+
+    setDrafts(fallbackDrafts)
+    setSelectedDraftIds(fallbackDrafts.map((draft) => draft.draftId))
+    setNotice(message)
+  }
+
+  async function handleGenerate() {
     const trimmed = currentInput.featureDescription
 
     if (trimmed.length < 5) {
       setError('기능 설명을 5자 이상 입력하세요.')
+      setNotice('')
       setDrafts([])
       setSelectedDraftIds([])
       return
     }
 
-    const nextDrafts = generateMockTestCaseDrafts({
-      featureDescription: trimmed,
-      screenType: currentInput.screenType,
-      testType: currentInput.testType,
-      defaultPriority: currentInput.defaultPriority,
-      tagsText: currentInput.tagsText,
-    })
+    if (!project) return
 
+    setIsGenerating(true)
     setError('')
-    setDrafts(nextDrafts)
-    setSelectedDraftIds(nextDrafts.map((draft) => draft.draftId))
-    setLastGeneratedInput(currentInput)
+    setNotice('')
+
+    try {
+      const result = await generateAiTestCaseDrafts(project.id, currentInput)
+
+      if (result.fallbackRequired || !result.drafts.length) {
+        createFallbackDrafts(
+          result.message ??
+            'AI 초안 생성에 실패해 기본 생성 방식으로 초안을 만들었습니다.',
+        )
+      } else {
+        setDrafts(result.drafts)
+        setSelectedDraftIds(result.drafts.map((draft) => draft.draftId))
+      }
+
+      setLastGeneratedInput(currentInput)
+    } catch {
+      createFallbackDrafts(
+        'AI 생성 API에 연결할 수 없어 기본 생성 방식으로 초안을 만들었습니다.',
+      )
+      setLastGeneratedInput(currentInput)
+    } finally {
+      setIsGenerating(false)
+    }
   }
 
   function toggleDraft(draftId: string) {
@@ -137,7 +174,7 @@ export function TestCaseGeneratorPage() {
     <section>
       <PageHeader
         title="AI 테스트 케이스 초안 생성"
-        description="실제 AI 호출 없이 입력 조건을 바탕으로 rule-based 테스트 케이스 초안을 만듭니다."
+        description="AI 생성 API로 초안을 만들고, 실패 시 기본 생성 방식으로 이어갑니다."
         actions={
           <Button
             variant="secondary"
@@ -243,9 +280,14 @@ export function TestCaseGeneratorPage() {
               </p>
             ) : null}
 
-            <Button className="w-full" variant="primary" onClick={handleGenerate}>
+            <Button
+              className="w-full"
+              variant="primary"
+              onClick={handleGenerate}
+              disabled={isGenerating}
+            >
               <Sparkles size={16} />
-              Generate
+              {isGenerating ? '생성 중...' : 'Generate'}
             </Button>
           </div>
         </div>
@@ -255,7 +297,9 @@ export function TestCaseGeneratorPage() {
             <div>
               <h2 className="text-lg font-semibold text-slate-950">생성된 초안</h2>
               <p className="mt-1 text-sm text-slate-500">
-                {drafts.length
+                {isGenerating
+                  ? 'AI가 초안을 생성하는 중입니다.'
+                  : drafts.length
                   ? `${getScreenTypeLabel(screenType)} · ${getTestTypeLabel(testType)} 기준`
                   : '조건을 입력하고 Generate를 눌러 초안을 만듭니다.'}
               </p>
@@ -287,6 +331,11 @@ export function TestCaseGeneratorPage() {
 
           {drafts.length ? (
             <div>
+              {notice ? (
+                <div className="border-b border-blue-200 bg-blue-50 px-5 py-3 text-sm font-medium text-blue-800">
+                  {notice}
+                </div>
+              ) : null}
               {isStale ? (
                 <div className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm font-medium text-amber-800">
                   입력 조건이 변경되었습니다. 다시 Generate를 눌러 초안을 갱신하세요.
@@ -308,6 +357,11 @@ export function TestCaseGeneratorPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge tone="gray">초안</Badge>
+                            {draft.source === 'openai' ? (
+                              <Badge tone="blue">AI</Badge>
+                            ) : draft.source === 'rule_based_fallback' ? (
+                              <Badge tone="amber">기본 생성</Badge>
+                            ) : null}
                             <Badge tone="blue">{getPriorityLabel(draft.priority)}</Badge>
                           </div>
                           <h3 className="mt-2 text-base font-semibold text-slate-950">
@@ -366,6 +420,20 @@ export function TestCaseGeneratorPage() {
                     </article>
                   )
                 })}
+              </div>
+            </div>
+          ) : isGenerating ? (
+            <div className="flex min-h-80 items-center justify-center p-6">
+              <div className="max-w-sm text-center">
+                <div className="mx-auto grid h-11 w-11 place-items-center rounded-md bg-slate-950 text-white">
+                  <Sparkles size={20} />
+                </div>
+                <h3 className="mt-4 font-semibold text-slate-950">
+                  AI 초안을 생성하고 있습니다.
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-500">
+                  응답이 실패하면 기본 생성 방식으로 초안을 이어서 만듭니다.
+                </p>
               </div>
             </div>
           ) : (

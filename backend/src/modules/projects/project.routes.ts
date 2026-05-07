@@ -6,6 +6,7 @@ import { createProjectTestRun, listProjectTestRuns } from "../test-runs/testRun.
 import { createProjectDefect, listProjectDefects } from "../defects/defect.controller";
 import { createProjectQualityAction, listProjectQualityActions } from "../quality-actions/qualityAction.controller";
 import { getProjectActivityEvents } from "../activity-events/activityEvent.controller";
+import { aiRouter } from "../ai/ai.routes";
 
 export const projectRouter = Router();
 
@@ -21,3 +22,4 @@ projectRouter.post("/:projectId/defects", createProjectDefect);
 projectRouter.get("/:projectId/quality-actions", listProjectQualityActions);
 projectRouter.post("/:projectId/quality-actions", createProjectQualityAction);
 projectRouter.get("/:projectId/activity-events", getProjectActivityEvents);
+projectRouter.use("/:projectId/ai", aiRouter);

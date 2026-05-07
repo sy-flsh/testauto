@@ -2,7 +2,7 @@
 
 React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재 프론트엔드는 mock data와 localStorage를 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
 
-Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안은 `backend/`에 추가되어 있습니다. 아직 기존 프론트엔드와 연결하지 않았으므로 localStorage 기반 사용 흐름은 그대로 유지됩니다.
+Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backend/`에 추가되어 있습니다. AI 초안 생성 API만 Generator 화면과 연결되어 있고, 테스트 케이스 저장은 localStorage 기반 흐름을 유지합니다.
 
 제품 방향성과 차별화 전략, Roadmap은 [docs/prd.md](docs/prd.md)를 참고하세요.
 
@@ -14,7 +14,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안은 
 - Command Center 기반 QA 액션 큐
 - 테스트 케이스 목록, 필터, 상세 화면
 - localStorage 기반 테스트 케이스 생성/수정/삭제
-- rule-based AI 테스트 케이스 초안 생성 및 선택 저장
+- OpenAI API 기반 테스트 케이스 초안 생성 및 실패 시 rule-based fallback
 - 테스트 실행 목록, 실행 결과 상세 화면
 - 결함 목록, 필터, 상세 화면
 - 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션 통합 검색
@@ -77,7 +77,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안은 
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 생성/수정/삭제 결과 localStorage 저장
 
-AI 초안 생성은 실제 OpenAI API를 호출하지 않으며 API Key와 백엔드를 사용하지 않습니다.
+AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. OpenAI API Key는 프론트엔드에 노출하지 않으며, API 실패나 설정 누락 시 기존 rule-based 생성 방식으로 fallback합니다.
 
 ### Test Runs
 
@@ -109,7 +109,7 @@ AI 초안 생성은 실제 OpenAI API를 호출하지 않으며 API Key와 백�
 - AI Generator에서 선택 저장한 초안도 같은 테스트 케이스 localStorage 구조에 저장됩니다.
 - 앱 상태 일부는 Zustand store에서 관리합니다.
 - 현재 워크스페이스, 프로젝트, 검색어는 프론트엔드 상태입니다.
-- 백엔드 API 초안은 `backend/`에 있으나 아직 프론트엔드와 연결되지 않았습니다. 실제 OpenAI API 연동, API Key 관리는 아직 구현되지 않았습니다.
+- 백엔드 API 초안은 `backend/`에 있으며, AI 테스트 케이스 초안 생성 API는 Generator 화면에서 호출합니다. OpenAI API Key는 백엔드 환경 변수로만 관리합니다.
 
 ## Backend
 
@@ -124,7 +124,7 @@ AI 초안 생성은 실제 OpenAI API를 호출하지 않으며 API Key와 백�
 - PostgreSQL
 - Docker Compose 기반 로컬 PostgreSQL
 
-현재 백엔드는 프론트엔드와 연결되어 있지 않습니다. 기존 localStorage 저장 구조와 화면 동작은 유지됩니다.
+현재 백엔드는 AI 초안 생성 API만 프론트엔드와 연결되어 있습니다. 기존 localStorage 저장 구조와 화면 동작은 유지됩니다.
 
 ## 기술스택
 
