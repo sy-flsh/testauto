@@ -7,6 +7,10 @@ type TestCaseStore = {
   createTestCase: (testCase: TestCase) => void
   createTestCases: (testCases: TestCase[]) => void
   updateTestCase: (testCaseId: string, updater: (testCase: TestCase) => TestCase) => void
+  bulkUpdateTestCases: (
+    testCaseIds: string[],
+    updater: (testCase: TestCase) => TestCase,
+  ) => void
   deleteTestCase: (testCaseId: string) => void
 }
 
@@ -33,6 +37,18 @@ export const useTestCaseStore = create<TestCaseStore>((set) => ({
         ),
       ),
     })),
+  bulkUpdateTestCases: (testCaseIds, updater) =>
+    set((state) => {
+      const selectedIds = new Set(testCaseIds)
+
+      return {
+        testCases: persist(
+          state.testCases.map((testCase) =>
+            selectedIds.has(testCase.id) ? updater(testCase) : testCase,
+          ),
+        ),
+      }
+    }),
   deleteTestCase: (testCaseId) =>
     set((state) => ({
       testCases: persist(

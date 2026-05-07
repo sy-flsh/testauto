@@ -14,6 +14,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - Command Center 기반 QA 액션 큐
 - 테스트 케이스 목록, 필터, 상세 화면
 - localStorage 기반 테스트 케이스 생성/수정/삭제
+- Test Cases 목록에서 행 클릭 Quick Edit와 체크박스 Bulk Edit
 - CSV 가져오기를 통한 테스트 케이스 일괄 등록
 - 기능명과 상세 기능 설명 기반 OpenAI 테스트 케이스 초안 생성
 - AI 생성 실패 시 rule-based fallback

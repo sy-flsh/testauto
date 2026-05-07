@@ -17,10 +17,13 @@ import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { toLabel, userName } from '../lib/format'
 import { TestCaseForm } from '../features/test-cases/components/TestCaseForm'
+import { TestCaseBulkEditPanel } from '../features/test-cases/components/TestCaseBulkEditPanel'
 import { TestCaseQuickEditPanel } from '../features/test-cases/components/TestCaseQuickEditPanel'
 import { TestCaseCsvImportPanel } from '../features/test-cases/import/TestCaseCsvImportPanel'
 import { useTestCaseStore } from '../features/test-cases/store'
-import { createTestCaseId } from '../features/test-cases/utils'
+import { createTestCaseId, normalizeTags } from '../features/test-cases/utils'
+import type { TestCaseStatus } from '../features/test-cases/types'
+import type { Priority } from '../types/common'
 
 const QUICK_EDIT_WIDTH_KEY = 'testops-mvp:test-cases:quick-edit-width:v1'
 const IDLE_DEFAULT_QUICK_EDIT_WIDTH = 460
@@ -43,10 +46,12 @@ export function TestCasesPage() {
   const createTestCase = useTestCaseStore((state) => state.createTestCase)
   const createTestCases = useTestCaseStore((state) => state.createTestCases)
   const updateTestCase = useTestCaseStore((state) => state.updateTestCase)
+  const bulkUpdateTestCases = useTestCaseStore((state) => state.bulkUpdateTestCases)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
   const [quickEditCaseId, setQuickEditCaseId] = useState<string | null>(null)
+  const [selectedTestCaseIds, setSelectedTestCaseIds] = useState<string[]>([])
   const [quickEditWidth, setQuickEditWidth] = useState(() => {
     if (typeof window === 'undefined') return IDLE_DEFAULT_QUICK_EDIT_WIDTH
     const stored = window.localStorage.getItem(QUICK_EDIT_WIDTH_KEY)
@@ -61,9 +66,22 @@ export function TestCasesPage() {
     () => testCases.find((item) => item.id === quickEditCaseId && item.projectId === project?.id),
     [project?.id, quickEditCaseId, testCases],
   )
-  const quickEditMinWidth = quickEditTestCase
-    ? ACTIVE_MIN_QUICK_EDIT_WIDTH
-    : IDLE_MIN_QUICK_EDIT_WIDTH
+  const selectedTestCaseIdSet = useMemo(
+    () => new Set(selectedTestCaseIds),
+    [selectedTestCaseIds],
+  )
+  const selectedTestCases = useMemo(
+    () =>
+      testCases.filter(
+        (item) => item.projectId === project?.id && selectedTestCaseIdSet.has(item.id),
+      ),
+    [project?.id, selectedTestCaseIdSet, testCases],
+  )
+  const isBulkEditing = selectedTestCases.length >= 2
+  const quickEditMinWidth =
+    quickEditTestCase || isBulkEditing
+      ? ACTIVE_MIN_QUICK_EDIT_WIDTH
+      : IDLE_MIN_QUICK_EDIT_WIDTH
   const [splitContainerWidth, setSplitContainerWidth] = useState(0)
 
   const rows = useMemo(
@@ -146,6 +164,22 @@ export function TestCasesPage() {
   const showStatus = listAreaWidth >= 700
   const showPriority = listAreaWidth >= 800
   const showCreatedBy = listAreaWidth >= 900
+
+  function toggleSelectedTestCaseId(testCaseId: string) {
+    setSelectedTestCaseIds((current) =>
+      current.includes(testCaseId)
+        ? current.filter((id) => id !== testCaseId)
+        : [...current, testCaseId],
+    )
+  }
+
+  function selectVisibleTestCases() {
+    setSelectedTestCaseIds(rows.map((testCase) => testCase.id))
+  }
+
+  function clearSelectedTestCases() {
+    setSelectedTestCaseIds([])
+  }
 
   return (
     <section>
@@ -252,6 +286,22 @@ export function TestCasesPage() {
           <option value="low">낮음</option>
         </Select>
       </div>
+      {selectedTestCases.length ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-700 shadow-[0_1px_1px_rgba(15,23,42,0.025)]">
+          <p>
+            <span className="font-semibold">{selectedTestCases.length}개</span> 선택됨
+            {isBulkEditing ? ' · 오른쪽에서 일괄 편집 중' : ' · 2개 이상 선택하면 일괄 편집 패널이 열립니다.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={selectVisibleTestCases} type="button">
+              전체 선택
+            </Button>
+            <Button variant="secondary" onClick={clearSelectedTestCases} type="button">
+              선택 해제
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div
         ref={splitContainerRef}
         className="grid gap-4 xl:flex xl:items-stretch xl:gap-0"
@@ -260,6 +310,7 @@ export function TestCasesPage() {
           <table className="workspace-table">
             <thead>
               <tr>
+                <th>선택</th>
                 <th>케이스</th>
                 {showStatus ? <th>상태</th> : null}
                 {showPriority ? <th>우선순위</th> : null}
@@ -269,11 +320,12 @@ export function TestCasesPage() {
             <tbody>
               {rows.map((testCase) => {
                 const isSelected = quickEditCaseId === testCase.id
+                const isBulkSelected = selectedTestCaseIdSet.has(testCase.id)
                 return (
                   <tr
                     key={testCase.id}
                     className={
-                      isSelected
+                      isSelected || isBulkSelected
                         ? 'cursor-pointer bg-sky-50 ring-1 ring-inset ring-sky-200 hover:bg-sky-50'
                         : 'cursor-pointer hover:bg-slate-50'
                     }
@@ -286,6 +338,15 @@ export function TestCasesPage() {
                       }
                     }}
                   >
+                    <td>
+                      <input
+                        checked={isBulkSelected}
+                        className="h-4 w-4 rounded border-slate-300 text-slate-950"
+                        type="checkbox"
+                        onClick={(event) => event.stopPropagation()}
+                        onChange={() => toggleSelectedTestCaseId(testCase.id)}
+                      />
+                    </td>
                     <td className={isSelected ? 'border-l-2 border-sky-500' : undefined}>
                       <Link
                         to={`/w/${workspace.id}/projects/${project?.id}/test-cases/${testCase.id}`}
@@ -349,14 +410,37 @@ export function TestCasesPage() {
             } as CSSProperties
           }
         >
-          <TestCaseQuickEditPanel
-            key={quickEditTestCase ? `${quickEditTestCase.id}-${quickEditTestCase.updatedAt}` : 'empty'}
-            testCase={quickEditTestCase}
-            onClose={() => setQuickEditCaseId(null)}
-            onSave={(testCase) => {
-              updateTestCase(testCase.id, () => testCase)
-            }}
-          />
+          {isBulkEditing ? (
+            <TestCaseBulkEditPanel
+              key={selectedTestCaseIds.join('-')}
+              selectedTestCases={selectedTestCases}
+              onClearSelection={clearSelectedTestCases}
+              onApply={(values) => {
+                const hasStatus = Boolean(values.status)
+                const hasPriority = Boolean(values.priority)
+                const hasTags = values.tagsText.trim().length > 0
+                const nextTags = hasTags ? normalizeTags(values.tagsText) : null
+
+                bulkUpdateTestCases(selectedTestCaseIds, (current) => ({
+                  ...current,
+                  ...(hasStatus ? { status: values.status as TestCaseStatus } : {}),
+                  ...(hasPriority ? { priority: values.priority as Priority } : {}),
+                  ...(nextTags ? { tags: nextTags } : {}),
+                  updatedAt: new Date().toISOString(),
+                }))
+                clearSelectedTestCases()
+              }}
+            />
+          ) : (
+            <TestCaseQuickEditPanel
+              key={quickEditTestCase ? `${quickEditTestCase.id}-${quickEditTestCase.updatedAt}` : 'empty'}
+              testCase={quickEditTestCase}
+              onClose={() => setQuickEditCaseId(null)}
+              onSave={(testCase) => {
+                updateTestCase(testCase.id, () => testCase)
+              }}
+            />
+          )}
         </div>
       </div>
     </section>
