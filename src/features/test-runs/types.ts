@@ -12,6 +12,7 @@ export type TestRun = {
   workspaceId: string
   projectId: string
   name: string
+  description?: string
   status: TestRunStatus
   startedAt?: string
   completedAt?: string

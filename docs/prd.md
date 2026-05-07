@@ -98,9 +98,15 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 - 테스트 실행 목록 조회
 - 테스트 실행 생성
+- 테스트 실행 생성 시 현재 프로젝트의 테스트 케이스 복수 선택
+- 선택된 테스트 케이스 기반 `untested` Test Run Result 초안 자동 생성
+- 테스트 케이스 제목/상태/우선순위 기준 검색 및 필터
+- 생성 후 Test Run Detail 이동
 - 실행별 결과 요약 표시
 - 테스트 실행 상세 조회
 - 테스트 실행 결과 추가
+- Test Run Detail에서 연결된 Test Case 미리보기 표시
+- Test Case 제목 클릭 시 Test Case Detail 이동
 - 결과 상태 선택: 통과, 실패, 차단, 미실행
 - 실행자, 실행일, 메모 표시
 - 실행 결과 변경 사항 localStorage 저장
@@ -622,9 +628,173 @@ fallback 처리:
 ### 테스트 실행
 
 - 사용자는 테스트 실행을 생성할 수 있어야 한다.
+- 사용자는 테스트 실행 생성 시 현재 프로젝트의 테스트 케이스를 복수 선택할 수 있어야 한다.
+- 선택된 테스트 케이스별 초기 TestRunResult가 `untested` 상태로 생성되어야 한다.
 - 사용자는 테스트 실행 상세에서 실행 결과를 추가할 수 있어야 한다.
 - 실행 결과는 통과, 실패, 차단, 미실행 상태를 가져야 한다.
 - 실행 결과에는 실행자, 실행일, 메모를 저장할 수 있어야 한다.
+
+### 테스트 실행 생성 시 테스트 케이스 선택
+
+이 섹션은 구현된 기능의 현재 동작과 향후 확장 범위를 함께 정리한다. 현재 테스트 실행 생성 시 프로젝트의 테스트 케이스를 복수 선택할 수 있으며, 선택된 테스트 케이스별로 `untested` 상태의 TestRunResult 초안이 생성된다.
+
+배경:
+
+- 테스트 실행은 특정 프로젝트의 테스트 케이스 묶음을 기준으로 수행된다.
+- 실행자가 Test Run Detail에서 검증 기준을 바로 확인하려면 Test Run과 Test Case의 연결이 생성 시점부터 명확해야 한다.
+- Test Run Detail은 단순 결과표가 아니라 선택된 테스트 케이스의 사전조건, 절차, 기대 결과를 함께 확인하는 실행 화면이어야 한다.
+
+문제 정의:
+
+- 테스트 실행이 어떤 테스트 케이스들을 기준으로 만들어졌는지 생성 흐름에서 드러나지 않는다.
+- Test Run Result는 테스트 실행 이후 개별 추가 중심이라 실행 대상 범위가 불명확해질 수 있다.
+- Test Run Detail과 Test Case Detail의 연결성은 개선되었지만, Test Run 생성 단계의 연결 모델은 아직 부족하다.
+
+목표:
+
+- 테스트 실행 생성 시 현재 프로젝트의 테스트 케이스 중 실행할 항목을 선택할 수 있게 한다.
+- 선택한 테스트 케이스를 기준으로 Test Run Result 초안을 자동 생성한다.
+- 생성 직후 Test Run Detail로 이동해 선택된 테스트 케이스와 초기 실행 상태를 확인할 수 있게 한다.
+- 기존 localStorage 기반 프론트엔드 저장 흐름을 유지하면서 향후 API/DB 전환이 가능한 구조로 설계한다.
+
+구현 범위:
+
+현재 구현된 범위:
+
+- Test Runs 목록 페이지의 새 테스트 실행 생성 패널
+- 테스트 실행명 입력
+- 설명/메모 입력
+- 실행 상태 선택
+- 현재 프로젝트의 테스트 케이스 목록 표시
+- 테스트 케이스 제목 검색
+- 테스트 케이스 상태 필터
+- 테스트 케이스 우선순위 필터
+- 테스트 케이스 복수 선택
+- 전체 선택/해제
+- 선택된 테스트 케이스 수 표시
+- 선택된 테스트 케이스 기준 TestRunResult 초안 자동 생성
+- 초기 결과 상태는 `untested`로 설정
+- Test Run 생성 후 Test Run Detail 페이지로 이동
+- Test Run Detail에서 선택된 테스트 케이스와 실행 결과 연결 표시
+- Test Case 제목 클릭 시 Test Case Detail 페이지로 이동
+- Test Run Detail에서 사전조건, 테스트 절차, 기대 결과를 확인할 수 있는 미리보기 패널
+
+향후 확장 범위:
+
+- 생성 화면을 별도 페이지 또는 전용 모달로 분리
+- 테스트 케이스 선택 목록 pagination
+- 테스트 실행 템플릿
+- 선택된 케이스 정렬/그룹핑
+
+제외 범위:
+
+- 실제 사용자 권한/인증
+- Test Run 결과 일괄 실행 자동화
+- Defect 자동 생성
+- OpenAI API 관련 변경
+- 백엔드 API 연동 전환
+- 실제 DB 저장 전환
+- 테스트 실행 결과 일괄 편집
+- 테스트 케이스 추천/자동 선택
+
+사용자 시나리오:
+
+1. 사용자는 프로젝트의 Test Runs 화면에서 새 테스트 실행 생성을 시작한다.
+2. 사용자는 테스트 실행 이름, 상태, 시작일 등 기본 정보를 입력한다.
+3. 사용자는 현재 프로젝트의 테스트 케이스 목록에서 실행할 케이스를 복수 선택한다.
+4. 사용자는 선택한 테스트 케이스 수와 목록을 확인한다.
+5. 사용자가 저장하면 TestRun이 생성된다.
+6. 선택된 테스트 케이스마다 초기 TestRunResult가 생성된다.
+7. 사용자는 생성된 Test Run Detail 페이지로 이동한다.
+8. Test Run Detail에서 각 실행 결과와 연결된 테스트 케이스를 확인한다.
+9. 사용자는 테스트 케이스명 또는 상세 보기 버튼으로 Test Case Detail에 이동할 수 있다.
+
+기능 요구사항:
+
+- 사용자는 Test Run 생성 시 현재 프로젝트의 테스트 케이스 목록을 볼 수 있어야 한다.
+- 사용자는 테스트 케이스를 복수 선택할 수 있어야 한다.
+- 사용자는 선택된 테스트 케이스를 해제할 수 있어야 한다.
+- 사용자는 전체 선택/해제를 사용할 수 있어야 한다.
+- 테스트 케이스 목록에는 제목, 상태, 우선순위, 태그가 표시되어야 한다.
+- 테스트 케이스가 없는 프로젝트에서는 선택 영역에 빈 상태 안내를 표시해야 한다.
+- Test Run 저장 시 선택된 테스트 케이스별 TestRunResult가 생성되어야 한다.
+- TestRunResult의 초기 결과 상태는 `untested`로 저장한다.
+- 생성된 TestRunResult는 `testRunId`와 `testCaseId`를 가져야 한다.
+- Test Run 생성 후 사용자는 해당 Test Run Detail 페이지로 이동해야 한다.
+- Test Run Detail에서는 선택된 테스트 케이스와 실행 결과가 연결되어 보여야 한다.
+- Test Case 제목 클릭 시 Test Case Detail 페이지로 이동해야 한다.
+- Test Run Detail에서 테스트 케이스 사전조건, 테스트 절차, 기대 결과를 확인할 수 있어야 한다.
+- 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작은 변경되지 않아야 한다.
+
+데이터 요구사항:
+
+- 기존 `TestRun` 데이터 구조를 최대한 유지한다.
+- 기존 `TestRunResult` 데이터 구조를 최대한 유지한다.
+- TestRun 생성 시 선택된 테스트 케이스 ID 목록을 기반으로 TestRunResult 배열을 생성한다.
+- TestRunResult 초기값:
+  - `id`: 신규 result ID
+  - `testRunId`: 생성된 TestRun ID
+  - `testCaseId`: 선택된 TestCase ID
+  - `result`: `untested`
+  - `executedBy`: 비워두거나 현재 사용자 기본값 사용
+  - `executedAt`: 비워두거나 생성 시점 기록 여부를 구현 단계에서 결정
+  - `triageStatus`: `none`
+  - `defectIds`: 빈 배열
+- 현재는 기존 localStorage 기반 프론트엔드 상태 저장 흐름을 유지한다.
+- 백엔드 API는 아직 연결하지 않는다.
+- 나중에 API/DB 전환 가능한 구조를 고려해 TestRun 생성과 TestRunResult 생성 로직은 한 곳에서 묶어 관리한다.
+
+화면 요구사항:
+
+- Test Runs 화면에서 새 Test Run 생성 진입점을 제공한다.
+- 생성 화면 또는 모달에는 기본 정보 입력 영역과 테스트 케이스 선택 영역을 함께 표시한다.
+- 테스트 케이스 선택 영역은 목록 스캔이 쉬운 표 또는 체크 리스트 형태로 제공한다.
+- 선택된 테스트 케이스 수를 표시한다.
+- 선택하지 않고 저장하려는 경우 안내 문구를 표시한다.
+- 저장 완료 후 Test Run Detail로 이동한다.
+- Test Run Detail은 실행 결과 테이블과 테스트 케이스 미리보기 패널 구조를 유지한다.
+
+완료 기준:
+
+- Test Run 생성 시 현재 프로젝트의 테스트 케이스를 복수 선택할 수 있다.
+- 선택한 테스트 케이스 수만큼 TestRunResult 초안이 생성된다.
+- 생성된 TestRunResult의 초기 결과 상태가 `untested`다.
+- Test Run 생성 후 해당 Test Run Detail로 이동한다.
+- Test Run Detail에서 선택된 테스트 케이스와 실행 결과가 연결되어 보인다.
+- Test Case 제목 클릭 시 Test Case Detail로 이동한다.
+- Test Run Detail에서 사전조건, 테스트 절차, 기대 결과를 확인할 수 있다.
+- 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작이 유지된다.
+- 새로고침 후 localStorage 기반 TestRun/TestRunResult 데이터가 유지된다.
+
+테스트 시나리오:
+
+- 테스트 케이스가 있는 프로젝트에서 Test Run 생성을 시작한다.
+- 테스트 케이스를 1개 선택하고 저장하면 TestRunResult 1개가 생성된다.
+- 테스트 케이스를 여러 개 선택하고 저장하면 선택 수만큼 TestRunResult가 생성된다.
+- 생성 후 Test Run Detail로 이동한다.
+- Test Run Detail에 선택된 테스트 케이스들이 `untested` 상태로 표시된다.
+- Test Case 제목 클릭 시 Test Case Detail로 이동한다.
+- 미리보기 패널에서 사전조건, 테스트 절차, 기대 결과를 확인한다.
+- 테스트 케이스를 선택하지 않고 저장하려 하면 안내 문구가 표시된다.
+- 테스트 케이스가 없는 프로젝트에서는 빈 상태 안내가 표시된다.
+- 기존 Test Case 생성/수정/삭제, Search, Dashboard, Command Center, AI Generator가 기존처럼 동작한다.
+
+리스크:
+
+- TestRun 생성과 TestRunResult 생성이 분리되면 일부만 저장되는 불일치가 생길 수 있다.
+- 기존 localStorage store에서 여러 엔티티를 동시에 저장할 때 상태 업데이트 순서에 주의해야 한다.
+- 실행 대상 테스트 케이스가 많은 경우 생성 모달이 복잡해질 수 있다.
+- 테스트 케이스 삭제 이후 기존 TestRunResult의 연결이 끊어질 수 있다.
+- 초기 상태명을 `untested`와 `not_run` 중 무엇으로 통일할지 기존 타입과 맞춰야 한다.
+
+향후 백엔드 연동 시 고려사항:
+
+- API 전환 시 TestRun 생성과 TestRunResult 일괄 생성을 하나의 transaction으로 처리한다.
+- 백엔드 endpoint 후보는 `POST /api/projects/:projectId/test-runs`이며 요청 body에 `testCaseIds`를 포함한다.
+- 응답은 생성된 TestRun과 TestRunResult 목록을 함께 반환한다.
+- TestCase 삭제 시 연결된 TestRunResult 처리 정책을 정의해야 한다.
+- 인증/권한 도입 후 프로젝트 접근 권한과 테스트 케이스 실행 권한을 확인해야 한다.
+- 대량 테스트 케이스 선택 시 pagination 또는 서버 필터링을 고려한다.
 
 ### 이슈
 
@@ -857,6 +1027,8 @@ Status: Partially Completed
 
 - 테스트 케이스 생성/수정/삭제
 - 테스트 실행 생성
+- 테스트 실행 생성 시 테스트 케이스 선택
+- 선택된 테스트 케이스 기반 Test Run Result 초안 자동 생성
 - 테스트 실행 결과 추가
 - 이슈 생성
 - 이슈 상태 업데이트
