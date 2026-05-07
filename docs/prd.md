@@ -375,7 +375,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 아직 구현하지 않을 범위:
 
 - 실제 OpenAI API 연동
-- 백엔드 API
+- AI 생성 백엔드 API
 - API Key 관리
 - 계정별 사용량 제한
 - AI 생성 이력 저장
@@ -404,7 +404,8 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 프론트엔드는 OpenAI 모델명, API Key, provider 세부 정보를 알 필요가 없다.
 - 응답은 테스트 케이스 초안 JSON 배열로 받는다.
 - 생성된 초안은 임시 결과이며, 사용자가 선택 저장하기 전까지 TestCase로 저장하지 않는다.
-- OpenAI API 호출 실패, rate limit, timeout, schema validation 실패 시 fallback 메시지를 보여준다.
+- OpenAI API 호출 실패, rate limit, timeout, schema validation 실패, 네트워크 실패 시 기존 rule-based generator로 fallback한다.
+- fallback이 발생하면 사용자가 AI 생성 실패와 fallback 사용 여부를 알 수 있도록 안내 메시지를 보여준다.
 
 API endpoint 초안:
 
@@ -467,7 +468,9 @@ API endpoint 초안:
       "inputTokens": 1200,
       "outputTokens": 1800,
       "estimatedCost": null
-    }
+    },
+    "fallbackUsed": false,
+    "message": null
   }
 }
 ```
@@ -479,6 +482,8 @@ API endpoint 초안:
 - `title`, `description`, `preconditions`, `priority`, `status`, `tags`, `steps`: 기존 TestCase 저장 구조로 변환 가능한 필드.
 - `source`: 생성 출처. OpenAI API 기반 생성은 `openai`로 표시한다.
 - `usage`: 비용/사용량 표시와 운영 모니터링을 위한 선택 필드. 실제 가격 계산은 별도 정책 확정 전까지 nullable로 둔다.
+- `fallbackUsed`: AI 생성 실패 후 rule-based fallback 결과를 사용했는지 여부.
+- `message`: fallback 또는 부분 실패 안내 메시지. 정상 OpenAI 응답이면 `null`.
 
 Structured Output 사용 계획:
 
@@ -486,17 +491,30 @@ Structured Output 사용 계획:
 - schema는 기존 TestCase/TestStep 타입과 매핑 가능한 형태로 유지한다.
 - Structured Output schema에는 `drafts`, `title`, `description`, `preconditions`, `priority`, `tags`, `steps`, `action`, `expectedResult`를 포함한다.
 - 모델 응답은 백엔드에서 다시 Zod 또는 동등한 validation으로 검증한다.
-- schema validation에 실패하면 프론트엔드에 초안을 전달하지 않고 fallback 메시지를 반환한다.
+- schema validation에 실패하면 OpenAI 응답은 폐기하고 기존 rule-based generator 결과로 fallback한다.
+- Structured Output은 JSON Schema 준수를 목표로 사용한다. OpenAI 공식 문서 기준으로 Structured Outputs는 정의한 JSON Schema에 맞는 응답을 생성하도록 설계되어 있으며, JSON mode보다 schema adherence에 적합하다.
+- OpenAI 응답에 refusal이 포함되거나 schema에 맞지 않는 경우, 사용자에게 fallback 안내를 표시하고 rule-based 초안을 제공한다.
 - JSON mode만으로는 schema 일치가 보장되지 않으므로, 가능한 모델에서는 Structured Output을 우선 사용한다.
 
 에러 처리:
 
-- OpenAI API timeout: “AI 초안 생성에 시간이 오래 걸리고 있습니다. 잠시 후 다시 시도하세요.”
-- rate limit 또는 사용량 제한: “AI 생성 요청이 일시적으로 제한되었습니다. 잠시 후 다시 시도하세요.”
-- API Key 누락 또는 서버 설정 오류: “AI 생성 설정을 확인해야 합니다. 관리자에게 문의하세요.”
-- Structured Output validation 실패: “AI 응답 형식이 올바르지 않아 초안을 만들지 못했습니다. 다시 시도하세요.”
-- OpenAI refusal 또는 안전 정책상 응답 불가: “입력한 내용으로는 테스트 케이스 초안을 생성할 수 없습니다. 기능 설명을 조정해 다시 시도하세요.”
-- 네트워크 또는 알 수 없는 오류: “AI 초안 생성에 실패했습니다. 기존 rule-based 생성 또는 직접 작성으로 진행하세요.”
+- OpenAI API timeout: rule-based generator로 fallback하고 “AI 응답이 지연되어 기본 생성 방식으로 초안을 만들었습니다.”를 표시한다.
+- rate limit 또는 사용량 제한: rule-based generator로 fallback하고 “AI 생성 요청이 일시적으로 제한되어 기본 생성 방식으로 초안을 만들었습니다.”를 표시한다.
+- API Key 누락 또는 서버 설정 오류: rule-based generator로 fallback하고 “AI 생성 설정을 확인해야 합니다. 기본 생성 방식으로 초안을 만들었습니다.”를 표시한다.
+- Structured Output validation 실패: rule-based generator로 fallback하고 “AI 응답 형식이 올바르지 않아 기본 생성 방식으로 초안을 만들었습니다.”를 표시한다.
+- OpenAI refusal 또는 안전 정책상 응답 불가: rule-based generator로 fallback하고 “입력한 내용으로 AI 초안을 만들 수 없어 기본 생성 방식으로 초안을 만들었습니다.”를 표시한다.
+- 네트워크 실패: rule-based generator로 fallback하고 “네트워크 문제로 AI 생성에 실패해 기본 생성 방식으로 초안을 만들었습니다.”를 표시한다.
+- fallback도 실패하는 경우: 초안 목록을 비우고 “초안 생성에 실패했습니다. 기능 설명을 조정해 다시 시도하세요.”를 표시한다.
+
+fallback 처리:
+
+- fallback은 기존 rule-based generator를 재사용한다.
+- fallback은 사용자가 입력한 `featureDescription`, `screenType`, `testTypes`, `priority`, `tags`를 동일하게 사용한다.
+- fallback으로 생성된 초안의 `source`는 `rule_based_fallback`으로 표시한다.
+- fallback 초안도 AI 초안과 동일하게 사용자가 검토하고 선택한 뒤에만 저장한다.
+- fallback이 발생해도 저장 버튼을 막지 않는다.
+- fallback 안내 메시지는 생성 결과 영역 상단에 표시한다.
+- fallback이 발생한 요청은 향후 사용량/장애 분석을 위해 백엔드 로그 또는 ActivityEvent와 별도 AI usage log 후보에 기록할 수 있다. 단, 이번 범위에서는 저장 모델 구현을 필수로 보지 않는다.
 
 보안 고려사항:
 
@@ -508,14 +526,27 @@ Structured Output 사용 계획:
 - 향후 인증 도입 후 workspace/project 권한을 확인한 뒤 AI 생성 API를 허용한다.
 - 사용자 입력에 포함될 수 있는 개인정보, 토큰, 비밀번호, 내부 URL 등 민감 정보 처리 정책이 필요하다.
 
+환경 변수 관리 방식:
+
+- OpenAI API Key는 백엔드 환경 변수 `OPENAI_API_KEY`로만 관리한다.
+- 사용할 모델은 백엔드 환경 변수 `OPENAI_TEST_CASE_MODEL`로 관리한다.
+- 요청 timeout은 `OPENAI_TEST_CASE_TIMEOUT_MS`로 관리한다.
+- 생성 초안 최대 개수 기본값은 `AI_TEST_CASE_MAX_DRAFTS`로 관리한다.
+- 월간 또는 일간 사용량 제한 후보는 `AI_TEST_CASE_MONTHLY_LIMIT` 또는 `AI_TEST_CASE_DAILY_LIMIT`로 관리한다.
+- 실제 `.env` 파일은 수정하지 않는다.
+- API Key 예시는 향후 `.env.example`에 들어갈 예정이라고만 문서화한다.
+- 프론트엔드 `.env`에는 OpenAI API Key를 추가하지 않는다.
+
 비용/사용량/응답 실패 고려사항:
 
 - `maxDrafts`, 입력 길이, 테스트 유형 수를 제한해 토큰 사용량을 통제한다.
 - 백엔드에서 요청 횟수, 성공/실패, 대략적인 token usage를 기록할 수 있게 한다.
 - 계정별/워크스페이스별 사용량 제한은 향후 인증/권한 이후 도입한다.
 - 같은 입력 조건으로 반복 생성할 때 캐시 또는 생성 이력 재사용 가능성을 검토한다.
-- OpenAI API 장애 또는 timeout 시 프론트엔드는 기존 rule-based generator fallback을 사용할 수 있어야 한다.
+- OpenAI API 장애, 응답 실패, 네트워크 실패, timeout 시 프론트엔드는 기존 rule-based generator fallback을 사용할 수 있어야 한다.
 - 응답 시간이 길어질 수 있으므로 loading 상태, timeout 메시지, 재시도 UX가 필요하다.
+- 사용량 제한에 걸린 경우에도 사용자는 기본 생성 방식으로 계속 작업할 수 있어야 한다.
+- 비용 계산은 OpenAI usage metadata를 우선 사용하되, 실제 과금액 표시는 가격 정책과 환율 변동을 고려해 별도 정책 확정 후 도입한다.
 
 저장 방식:
 
@@ -531,7 +562,8 @@ Structured Output 사용 계획:
 - 생성 결과가 기존 Generator 결과 화면에 표시된다.
 - 사용자가 선택한 초안만 테스트 케이스로 저장된다.
 - 저장 전 생성 결과가 TestCase로 자동 저장되지 않는다.
-- OpenAI API 실패, timeout, rate limit, schema validation 실패에 대한 fallback 메시지가 표시된다.
+- OpenAI API 실패, timeout, rate limit, schema validation 실패, 네트워크 실패 시 기존 rule-based generator로 fallback한다.
+- fallback 발생 시 생성 결과 영역에 안내 메시지가 표시된다.
 - API Key가 프론트엔드 코드와 브라우저 저장소에 노출되지 않는다.
 - 비용/사용량 추적을 위한 최소 로그 또는 응답 metadata 설계가 준비된다.
 
@@ -541,11 +573,13 @@ Structured Output 사용 계획:
 - 응답받은 초안이 제목, 설명, 사전 조건, 절차, 기대 결과를 포함한다.
 - 초안을 선택 저장하면 기존 TestCase 목록과 상세 화면에서 확인된다.
 - 생성만 하고 저장하지 않으면 TestCase 목록에 추가되지 않는다.
-- OpenAI API Key가 없는 서버 환경에서 fallback 메시지가 표시된다.
-- OpenAI API timeout 상황에서 재시도 가능한 오류 메시지가 표시된다.
-- Structured Output schema와 맞지 않는 응답은 저장 후보로 표시하지 않는다.
+- OpenAI API Key가 없는 서버 환경에서 rule-based fallback 초안과 안내 메시지가 표시된다.
+- OpenAI API timeout 상황에서 rule-based fallback 초안과 안내 메시지가 표시된다.
+- 네트워크 실패 상황에서 rule-based fallback 초안과 안내 메시지가 표시된다.
+- Structured Output schema와 맞지 않는 응답은 폐기되고 rule-based fallback 초안이 표시된다.
 - `maxDrafts`를 초과하는 요청은 validation error로 차단된다.
 - 긴 기능 설명 입력 시 서버가 요청 크기 제한 또는 validation error를 반환한다.
+- fallback 초안도 사용자가 선택 저장하기 전까지 TestCase로 저장되지 않는다.
 
 리스크:
 
@@ -555,7 +589,22 @@ Structured Output 사용 계획:
 - 개인정보나 내부 기밀 정보가 기능 설명에 포함될 수 있다.
 - 인증/권한 없이 운영 환경에 노출하면 워크스페이스별 사용량 통제가 어렵다.
 - 모델 응답 지연이 Generator UX를 느리게 만들 수 있다.
-- OpenAI API 장애 시 생성 기능 전체가 일시적으로 사용 불가할 수 있다.
+- OpenAI API 장애 시 fallback이 동작하더라도 사용자가 AI 품질의 초안으로 오해할 수 있다.
+- rule-based fallback 결과가 OpenAI 결과보다 단순해 품질 차이가 발생할 수 있다.
+- fallback이 잦으면 비용/장애/사용량 제한 문제를 사용자가 늦게 인지할 수 있다.
+
+이번 단계에서 구현하지 않을 범위:
+
+- 실제 OpenAI API 연동
+- OpenAI SDK 설치
+- 백엔드 AI 생성 API 구현
+- `.env` 수정
+- `.env.example` 수정
+- API Key 발급/저장/회전 절차 구현
+- 계정별/워크스페이스별 실제 사용량 제한 구현
+- AI 생성 이력 DB 저장
+- 프론트엔드 Generator UI 변경
+- localStorage 저장 구조 변경
 
 ### 테스트 실행
 
@@ -878,7 +927,8 @@ Status: TODO
 - 백엔드 AI 생성 API: `POST /api/projects/:projectId/ai/test-case-drafts`
 - OpenAI API Key 서버 환경 변수 관리
 - Structured Output 기반 테스트 케이스 초안 JSON 반환
-- AI 응답 validation, timeout, rate limit, fallback 메시지 처리
+- AI 응답 validation, timeout, rate limit, 네트워크 실패 처리
+- 실패 시 기존 rule-based generator fallback 및 안내 메시지 표시
 - AI 생성 초안 사용자 검토 후 선택 저장
 - 비용/사용량 추적 기반 마련
 - 요구사항 기반 테스트 케이스 초안 생성
