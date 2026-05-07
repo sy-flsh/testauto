@@ -338,14 +338,16 @@ export function TestCasesPage() {
                       }
                     }}
                   >
-                    <td>
-                      <input
-                        checked={isBulkSelected}
-                        className="h-4 w-4 rounded border-slate-300 text-slate-950"
-                        type="checkbox"
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={() => toggleSelectedTestCaseId(testCase.id)}
-                      />
+                    <td className="w-10 px-2 text-center align-middle">
+                      <div className="flex justify-center">
+                        <input
+                          checked={isBulkSelected}
+                          className="h-3.5 w-3.5 rounded border-slate-300/80 text-slate-500 opacity-80 transition hover:opacity-100"
+                          type="checkbox"
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={() => toggleSelectedTestCaseId(testCase.id)}
+                        />
+                      </div>
                     </td>
                     <td className={isSelected ? 'border-l-2 border-sky-500' : undefined}>
                       <Link
