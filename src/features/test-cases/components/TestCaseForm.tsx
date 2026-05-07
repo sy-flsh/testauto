@@ -136,8 +136,8 @@ export function TestCaseForm({
             }
           >
             <option value="draft">초안</option>
-            <option value="ready">준비됨</option>
-            <option value="deprecated">사용 안 함</option>
+            <option value="ready">활성</option>
+            <option value="deprecated">비활성</option>
           </Select>
         </label>
 

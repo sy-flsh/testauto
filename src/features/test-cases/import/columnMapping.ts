@@ -79,8 +79,8 @@ export function mapStatus(value: string): TestCaseStatus | '' {
   const normalized = value.trim().toLowerCase().replace(/\s/g, '')
   if (!normalized) return ''
   if (['draft', '초안'].includes(normalized)) return 'draft'
-  if (['ready', '준비됨'].includes(normalized)) return 'ready'
-  if (['deprecated', '사용안함', '사용중지'].includes(normalized)) {
+  if (['ready', '활성'].includes(normalized)) return 'ready'
+  if (['deprecated', '비활성', '사용안함', '사용중지'].includes(normalized)) {
     return 'deprecated'
   }
   return ''

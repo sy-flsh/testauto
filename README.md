@@ -98,7 +98,7 @@ CSV 가져오기는 보안상 1차 버전에서 `.csv` 파일만 지원합니다
 - `step3_expected` / `단계3_기대결과`
 - `expectedResult` / `기대결과`
 
-필수 컬럼은 `title/제목`, `priority/우선순위`, `status/상태`, `expectedResult/기대결과`입니다. `priority`는 `critical`, `high`, `medium`, `low` 또는 `긴급`, `높음`, `보통`, `낮음`을 지원하고, `status`는 `draft`, `ready`, `deprecated` 또는 `초안`, `준비됨`, `사용 안 함`을 지원합니다.
+필수 컬럼은 `title/제목`, `priority/우선순위`, `status/상태`, `expectedResult/기대결과`입니다. `priority`는 `critical`, `high`, `medium`, `low` 또는 `긴급`, `높음`, `보통`, `낮음`을 지원하고, `status`는 `draft`, `ready`, `deprecated` 또는 `초안`, `활성`, `비활성`을 지원합니다.
 
 AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은 짧은 기능명을 기준으로 만들고, 상세 기능 설명은 description, preconditions, steps 생성에 참고합니다. OpenAI API Key는 프론트엔드에 노출하지 않으며, API 실패나 설정 누락 시 기존 rule-based 생성 방식으로 fallback합니다.
 

@@ -131,8 +131,8 @@ export function TestCasesPage() {
         <Select value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="all">전체 상태</option>
           <option value="draft">초안</option>
-          <option value="ready">준비됨</option>
-          <option value="deprecated">사용 안 함</option>
+          <option value="ready">활성</option>
+          <option value="deprecated">비활성</option>
         </Select>
         <Select value={priority} onChange={(event) => setPriority(event.target.value)}>
           <option value="all">전체 우선순위</option>

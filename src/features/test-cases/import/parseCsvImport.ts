@@ -75,7 +75,7 @@ function validateRow(raw: Record<string, unknown>, row: NormalizedImportRow) {
   } else if (!row.status) {
     errors.push({
       field: 'status',
-      message: '상태는 draft/ready/deprecated 또는 초안/준비됨/사용 안 함만 지원합니다.',
+      message: '상태는 draft/ready/deprecated 또는 초안/활성/비활성만 지원합니다.',
     })
   }
 

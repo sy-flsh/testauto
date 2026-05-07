@@ -214,8 +214,8 @@ export function TestRunsPage() {
                   >
                     <option value="all">모든 상태</option>
                     <option value="draft">초안</option>
-                    <option value="ready">준비됨</option>
-                    <option value="deprecated">사용 안 함</option>
+                    <option value="ready">활성</option>
+                    <option value="deprecated">비활성</option>
                   </Select>
                   <Select
                     value={casePriority}
