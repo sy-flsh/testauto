@@ -21,6 +21,7 @@ type TestCaseFormProps = {
   initialTestCase?: TestCase
   onCancel: () => void
   onSubmit: (values: Omit<TestCaseFormValues, 'tagsText'> & { tags: string[] }) => void
+  density?: 'default' | 'compact'
 }
 
 export function TestCaseForm({
@@ -28,7 +29,9 @@ export function TestCaseForm({
   initialTestCase,
   onCancel,
   onSubmit,
+  density = 'default',
 }: TestCaseFormProps) {
+  const isCompact = density === 'compact'
   const [values, setValues] = useState(() => toFormValues(initialTestCase))
   const [errors, setErrors] = useState<TestCaseFormErrors>({})
 
@@ -87,31 +90,32 @@ export function TestCaseForm({
   }
 
   return (
-    <div className="workspace-panel p-5">
-      <div className="mb-5 flex items-start justify-between gap-4">
+    <div className={isCompact ? 'workspace-panel p-4' : 'workspace-panel p-5'}>
+      <div className={isCompact ? 'mb-4 flex items-start justify-between gap-3' : 'mb-5 flex items-start justify-between gap-4'}>
         <div>
-          <h2 className="text-lg font-semibold text-slate-950">
+          <h2 className={isCompact ? 'text-base font-semibold text-slate-950' : 'text-lg font-semibold text-slate-950'}>
             {mode === 'create' ? '새 테스트 케이스' : '테스트 케이스 수정'}
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className={isCompact ? 'mt-1 text-xs text-slate-500' : 'mt-1 text-sm text-slate-500'}>
             시나리오, 우선순위, 실행 절차를 입력합니다.
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button className={isCompact ? 'h-8 px-2.5 text-xs' : undefined} variant="secondary" onClick={onCancel}>
             취소
           </Button>
-          <Button variant="primary" onClick={handleSubmit}>
+          <Button className={isCompact ? 'h-8 px-2.5 text-xs' : undefined} variant="primary" onClick={handleSubmit}>
             저장
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className={isCompact ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-4 lg:grid-cols-2'}>
         <label className="lg:col-span-2">
           <span className="text-sm font-medium text-slate-700">제목</span>
           <Input
-            className="mt-1"
+            className={isCompact ? 'mt-1 h-8 text-[10px]' : 'mt-1'}
+            style={isCompact ? { fontSize: '13px' } : undefined}
             value={values.title}
             onChange={(event) =>
               setValues((current) => ({ ...current, title: event.target.value }))
@@ -126,7 +130,8 @@ export function TestCaseForm({
         <label>
           <span className="text-sm font-medium text-slate-700">상태</span>
           <Select
-            className="mt-1 w-full"
+            className={isCompact ? 'mt-1 h-8 w-full text-[10px]' : 'mt-1 w-full'}
+            style={isCompact ? { fontSize: '13px' } : undefined}
             value={values.status}
             onChange={(event) =>
               setValues((current) => ({
@@ -144,7 +149,8 @@ export function TestCaseForm({
         <label>
           <span className="text-sm font-medium text-slate-700">우선순위</span>
           <Select
-            className="mt-1 w-full"
+            className={isCompact ? 'mt-1 h-8 w-full text-[10px]' : 'mt-1 w-full'}
+            style={isCompact ? { fontSize: '13px' } : undefined}
             value={values.priority}
             onChange={(event) =>
               setValues((current) => ({
@@ -163,7 +169,8 @@ export function TestCaseForm({
         <label className="lg:col-span-2">
           <span className="text-sm font-medium text-slate-700">설명</span>
           <Textarea
-            className="mt-1"
+            className={isCompact ? 'mt-1 min-h-20 text-[10px]' : 'mt-1'}
+            style={isCompact ? { fontSize: '13px' } : undefined}
             value={values.description}
             onChange={(event) =>
               setValues((current) => ({
@@ -177,7 +184,8 @@ export function TestCaseForm({
         <label className="lg:col-span-2">
           <span className="text-sm font-medium text-slate-700">사전조건</span>
           <Textarea
-            className="mt-1"
+            className={isCompact ? 'mt-1 min-h-20 text-[10px]' : 'mt-1'}
+            style={isCompact ? { fontSize: '13px' } : undefined}
             value={values.preconditions}
             onChange={(event) =>
               setValues((current) => ({
@@ -191,7 +199,8 @@ export function TestCaseForm({
         <label className="lg:col-span-2">
           <span className="text-sm font-medium text-slate-700">태그</span>
           <Input
-            className="mt-1"
+            className={isCompact ? 'mt-1 h-8 text-[10px]' : 'mt-1'}
+            style={isCompact ? { fontSize: '13px' } : undefined}
             value={values.tagsText}
             onChange={(event) =>
               setValues((current) => ({
@@ -205,12 +214,16 @@ export function TestCaseForm({
       </div>
 
       <div className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
+        <div className={isCompact ? 'mb-2 flex items-center justify-between' : 'mb-3 flex items-center justify-between'}>
           <div>
             <h3 className="font-semibold text-slate-950">절차</h3>
             <p className="text-sm text-slate-500">각 단계에는 수행 내용과 기대 결과가 필요합니다.</p>
           </div>
-          <Button variant="secondary" onClick={addStep}>
+          <Button
+            className={isCompact ? 'h-8 px-2.5 text-xs' : undefined}
+            variant="secondary"
+            onClick={addStep}
+          >
             <Plus size={15} />
             단계 추가
           </Button>
@@ -218,28 +231,45 @@ export function TestCaseForm({
         {errors.steps ? (
           <p className="mb-3 text-xs text-rose-600">{errors.steps}</p>
         ) : null}
-        <div className="space-y-3">
+        <div className={isCompact ? 'space-y-2' : 'space-y-3'}>
           {values.steps.map((step, index) => (
-            <div key={step.id} className="workspace-panel-muted p-3">
-              <div className="mb-3 flex items-center justify-between">
-                <p className="text-sm font-semibold text-slate-500">{index + 1}단계</p>
+            <div key={step.id} className={isCompact ? 'workspace-panel-muted p-1.5' : 'workspace-panel-muted p-3'}>
+              <div
+                className={
+                  isCompact
+                    ? 'mb-1 flex items-center justify-between gap-2'
+                    : 'mb-3 flex items-center justify-between'
+                }
+              >
+                <p
+                  className={
+                    isCompact
+                      ? 'inline-flex h-5 items-center rounded bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-500'
+                      : 'text-sm font-semibold text-slate-500'
+                  }
+                >
+                  {index + 1}단계
+                </p>
                 <Button
+                  className={isCompact ? 'h-6 w-6 px-0' : undefined}
                   variant="ghost"
                   onClick={() => removeStep(step.id)}
                   disabled={values.steps.length === 1}
                   type="button"
+                  aria-label={`${index + 1}단계 삭제`}
                 >
                   <Trash2 size={15} />
-                  삭제
+                  {isCompact ? null : '삭제'}
                 </Button>
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className={isCompact ? 'grid gap-1 md:grid-cols-2' : 'grid gap-3 md:grid-cols-2'}>
                 <label>
                   <span className="text-xs font-semibold uppercase text-slate-400">
                     수행 내용
                   </span>
                   <Textarea
-                    className="mt-1 min-h-20"
+                    className={isCompact ? 'mt-1 min-h-[3.5rem] text-[10px] leading-[1.05]' : 'mt-1 min-h-20'}
+                    style={isCompact ? { fontSize: '13px' } : undefined}
                     value={step.action}
                     onChange={(event) =>
                       updateStep(step.id, 'action', event.target.value)
@@ -256,7 +286,8 @@ export function TestCaseForm({
                     기대 결과
                   </span>
                   <Textarea
-                    className="mt-1 min-h-20"
+                    className={isCompact ? 'mt-1 min-h-[3.5rem] text-[10px] leading-[1.05]' : 'mt-1 min-h-20'}
+                    style={isCompact ? { fontSize: '13px' } : undefined}
                     value={step.expectedResult}
                     onChange={(event) =>
                       updateStep(step.id, 'expectedResult', event.target.value)

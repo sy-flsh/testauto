@@ -1,5 +1,13 @@
 import { FileUp, Plus, Sparkles } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import {
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
@@ -7,27 +15,56 @@ import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
-import { formatDate, toLabel, userName } from '../lib/format'
-import { useMemo, useState } from 'react'
+import { toLabel, userName } from '../lib/format'
 import { TestCaseForm } from '../features/test-cases/components/TestCaseForm'
+import { TestCaseQuickEditPanel } from '../features/test-cases/components/TestCaseQuickEditPanel'
 import { TestCaseCsvImportPanel } from '../features/test-cases/import/TestCaseCsvImportPanel'
 import { useTestCaseStore } from '../features/test-cases/store'
 import { createTestCaseId } from '../features/test-cases/utils'
 
+const QUICK_EDIT_WIDTH_KEY = 'testops-mvp:test-cases:quick-edit-width:v1'
+const IDLE_DEFAULT_QUICK_EDIT_WIDTH = 460
+const IDLE_MIN_QUICK_EDIT_WIDTH = 420
+const ACTIVE_MIN_QUICK_EDIT_WIDTH = 520
+const MAX_QUICK_EDIT_WIDTH = 760
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max)
+}
+
 export function TestCasesPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  const splitContainerRef = useRef<HTMLDivElement | null>(null)
+  const resizeStateRef = useRef(false)
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const testCases = useTestCaseStore((state) => state.testCases)
   const createTestCase = useTestCaseStore((state) => state.createTestCase)
   const createTestCases = useTestCaseStore((state) => state.createTestCases)
+  const updateTestCase = useTestCaseStore((state) => state.updateTestCase)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
+  const [quickEditCaseId, setQuickEditCaseId] = useState<string | null>(null)
+  const [quickEditWidth, setQuickEditWidth] = useState(() => {
+    if (typeof window === 'undefined') return IDLE_DEFAULT_QUICK_EDIT_WIDTH
+    const stored = window.localStorage.getItem(QUICK_EDIT_WIDTH_KEY)
+    const parsed = Number(stored)
+    if (!Number.isFinite(parsed)) return IDLE_DEFAULT_QUICK_EDIT_WIDTH
+    return clamp(parsed, IDLE_MIN_QUICK_EDIT_WIDTH, MAX_QUICK_EDIT_WIDTH)
+  })
   const [isCreatingManually, setIsCreatingManually] = useState(false)
   const [isImportingCsv, setIsImportingCsv] = useState(false)
   const isCreating = isCreatingManually || searchParams.get('create') === 'case'
+  const quickEditTestCase = useMemo(
+    () => testCases.find((item) => item.id === quickEditCaseId && item.projectId === project?.id),
+    [project?.id, quickEditCaseId, testCases],
+  )
+  const quickEditMinWidth = quickEditTestCase
+    ? ACTIVE_MIN_QUICK_EDIT_WIDTH
+    : IDLE_MIN_QUICK_EDIT_WIDTH
+  const [splitContainerWidth, setSplitContainerWidth] = useState(0)
 
   const rows = useMemo(
     () =>
@@ -40,6 +77,75 @@ export function TestCasesPage() {
       }),
     [priority, project?.id, query, status, testCases],
   )
+
+  useEffect(() => {
+    window.localStorage.setItem(QUICK_EDIT_WIDTH_KEY, String(quickEditWidth))
+  }, [quickEditWidth])
+
+  useEffect(() => {
+    if (!splitContainerRef.current) return
+    const element = splitContainerRef.current
+
+    function updateContainerWidth() {
+      setSplitContainerWidth(element.getBoundingClientRect().width)
+    }
+
+    updateContainerWidth()
+
+    const observer = new ResizeObserver(updateContainerWidth)
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    function handlePointerMove(event: PointerEvent) {
+      if (!resizeStateRef.current || !splitContainerRef.current) return
+      const containerRect = splitContainerRef.current.getBoundingClientRect()
+      const nextWidth = clamp(
+        containerRect.right - event.clientX,
+        quickEditMinWidth,
+        Math.min(
+          MAX_QUICK_EDIT_WIDTH,
+          Math.max(quickEditMinWidth, containerRect.width - 360),
+        ),
+      )
+      setQuickEditWidth(nextWidth)
+    }
+
+    function handlePointerUp() {
+      resizeStateRef.current = false
+      document.body.style.userSelect = ''
+      document.body.style.cursor = ''
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+    }
+  }, [quickEditMinWidth])
+
+  function handleResizePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!splitContainerRef.current) return
+    resizeStateRef.current = true
+    document.body.style.userSelect = 'none'
+    document.body.style.cursor = 'col-resize'
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const resolvedQuickEditWidth = clamp(
+    quickEditWidth,
+    quickEditMinWidth,
+    MAX_QUICK_EDIT_WIDTH,
+  )
+  const listAreaWidth =
+    splitContainerWidth > 0 ? Math.max(0, splitContainerWidth - resolvedQuickEditWidth - 12) : Number.POSITIVE_INFINITY
+  const showStatus = listAreaWidth >= 700
+  const showPriority = listAreaWidth >= 800
+  const showCreatedBy = listAreaWidth >= 900
 
   return (
     <section>
@@ -126,6 +232,10 @@ export function TestCasesPage() {
           />
         </div>
       ) : null}
+      <div className="mb-3 rounded-lg border border-slate-200/70 bg-white px-3 py-2 text-sm text-slate-500 shadow-[0_1px_1px_rgba(15,23,42,0.025)]">
+        목록의 행을 클릭하면 오른쪽에서 바로 수정할 수 있습니다. 제목은 상세 페이지로
+        이동합니다.
+      </div>
       <div className="mb-3 flex flex-col gap-2 rounded-lg border border-slate-200/70 bg-white p-3 shadow-[0_1px_1px_rgba(15,23,42,0.025)] md:flex-row">
         <Input placeholder="케이스 검색" value={query} onChange={(event) => setQuery(event.target.value)} />
         <Select value={status} onChange={(event) => setStatus(event.target.value)}>
@@ -142,52 +252,112 @@ export function TestCasesPage() {
           <option value="low">낮음</option>
         </Select>
       </div>
-      <div className="workspace-panel overflow-hidden">
-        <table className="workspace-table">
-          <thead>
-            <tr>
-              <th>케이스</th>
-              <th>상태</th>
-              <th>우선순위</th>
-              <th>작성자</th>
-              <th>수정일</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((testCase) => (
-              <tr key={testCase.id}>
-                <td>
-                  <Link
-                    to={`/w/${workspace.id}/projects/${project?.id}/test-cases/${testCase.id}`}
-                    className="font-medium text-slate-950 hover:underline"
-                  >
-                    {testCase.title}
-                  </Link>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {testCase.tags.map((tag) => (
-                      <span key={tag} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td>
-                  <Badge tone={testCase.status === 'ready' ? 'green' : 'amber'}>
-                    {toLabel(testCase.status)}
-                  </Badge>
-                </td>
-                <td>
-                  <Badge tone={testCase.priority === 'critical' ? 'red' : 'blue'}>
-                    {toLabel(testCase.priority)}
-                  </Badge>
-                </td>
-                <td className="text-slate-600">{userName(testCase.createdBy)}</td>
-                <td className="text-slate-500">{formatDate(testCase.updatedAt)}</td>
+      <div
+        ref={splitContainerRef}
+        className="grid gap-4 xl:flex xl:items-stretch xl:gap-0"
+      >
+        <div className="workspace-panel min-w-0 flex-1 overflow-hidden">
+          <table className="workspace-table">
+            <thead>
+              <tr>
+                <th>케이스</th>
+                {showStatus ? <th>상태</th> : null}
+                {showPriority ? <th>우선순위</th> : null}
+                {showCreatedBy ? <th>작성자</th> : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
-        {!rows.length ? <p className="p-6 text-sm text-slate-500">조건에 맞는 테스트 케이스가 없습니다.</p> : null}
+            </thead>
+            <tbody>
+              {rows.map((testCase) => {
+                const isSelected = quickEditCaseId === testCase.id
+                return (
+                  <tr
+                    key={testCase.id}
+                    className={
+                      isSelected
+                        ? 'cursor-pointer bg-sky-50 ring-1 ring-inset ring-sky-200 hover:bg-sky-50'
+                        : 'cursor-pointer hover:bg-slate-50'
+                    }
+                    onClick={() => setQuickEditCaseId(testCase.id)}
+                    tabIndex={0}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        setQuickEditCaseId(testCase.id)
+                      }
+                    }}
+                  >
+                    <td className={isSelected ? 'border-l-2 border-sky-500' : undefined}>
+                      <Link
+                        to={`/w/${workspace.id}/projects/${project?.id}/test-cases/${testCase.id}`}
+                        className="font-medium text-slate-950 hover:underline"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {testCase.title}
+                      </Link>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {testCase.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    {showStatus ? (
+                      <td>
+                        <Badge tone={testCase.status === 'ready' ? 'green' : 'amber'}>
+                          {toLabel(testCase.status)}
+                        </Badge>
+                      </td>
+                    ) : null}
+                    {showPriority ? (
+                      <td>
+                        <Badge tone={testCase.priority === 'critical' ? 'red' : 'blue'}>
+                          {toLabel(testCase.priority)}
+                        </Badge>
+                      </td>
+                    ) : null}
+                    {showCreatedBy ? <td className="text-slate-600">{userName(testCase.createdBy)}</td> : null}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {!rows.length ? (
+            <p className="p-6 text-sm text-slate-500">
+              조건에 맞는 테스트 케이스가 없습니다.
+            </p>
+          ) : null}
+        </div>
+
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          className="hidden w-3 shrink-0 cursor-col-resize items-stretch justify-center xl:flex"
+          onPointerDown={handleResizePointerDown}
+        >
+          <div className="w-px bg-slate-200 transition" />
+        </div>
+
+        <div
+          className="min-w-0 w-full xl:flex-none xl:w-[var(--quick-edit-width)]"
+          style={
+            {
+              '--quick-edit-width': `${resolvedQuickEditWidth}px`,
+            } as CSSProperties
+          }
+        >
+          <TestCaseQuickEditPanel
+            key={quickEditTestCase ? `${quickEditTestCase.id}-${quickEditTestCase.updatedAt}` : 'empty'}
+            testCase={quickEditTestCase}
+            onClose={() => setQuickEditCaseId(null)}
+            onSave={(testCase) => {
+              updateTestCase(testCase.id, () => testCase)
+            }}
+          />
+        </div>
       </div>
     </section>
   )

@@ -8,7 +8,7 @@ import { formatDate, toLabel, userName } from '../lib/format'
 import { useState } from 'react'
 import { TestCaseForm } from '../features/test-cases/components/TestCaseForm'
 import { useTestCaseStore } from '../features/test-cases/store'
-import { canDeleteTestCase } from '../features/test-cases/utils'
+import { applyTestCaseFormValues, canDeleteTestCase } from '../features/test-cases/utils'
 
 export function TestCaseDetailPage() {
   const { caseId } = useParams()
@@ -49,17 +49,9 @@ export function TestCaseDetailPage() {
             initialTestCase={testCase}
             onCancel={() => setIsEditing(false)}
             onSubmit={(values) => {
-              updateTestCase(testCase.id, (current) => ({
-                ...current,
-                title: values.title,
-                description: values.description || undefined,
-                preconditions: values.preconditions || undefined,
-                priority: values.priority,
-                status: values.status,
-                tags: values.tags,
-                steps: values.steps,
-                updatedAt: new Date().toISOString(),
-              }))
+              updateTestCase(testCase.id, (current) =>
+                applyTestCaseFormValues(current, values),
+              )
               setIsEditing(false)
             }}
           />

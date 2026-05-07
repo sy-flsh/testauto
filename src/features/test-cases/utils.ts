@@ -12,6 +12,10 @@ export type TestCaseFormValues = {
   steps: TestStep[]
 }
 
+export type TestCaseSubmitValues = Omit<TestCaseFormValues, 'tagsText'> & {
+  tags: string[]
+}
+
 export type TestCaseFormErrors = Partial<
   Record<'title' | 'steps' | `step-${string}-action` | `step-${string}-expected`, string>
 >
@@ -90,7 +94,25 @@ export function toFormValues(testCase?: TestCase): TestCaseFormValues {
             action: '',
             expectedResult: '',
           },
-        ],
+      ],
+  }
+}
+
+export function applyTestCaseFormValues(
+  current: TestCase,
+  values: TestCaseSubmitValues,
+  updatedAt = new Date().toISOString(),
+): TestCase {
+  return {
+    ...current,
+    title: values.title,
+    description: values.description || undefined,
+    preconditions: values.preconditions || undefined,
+    priority: values.priority,
+    status: values.status,
+    tags: values.tags,
+    steps: values.steps,
+    updatedAt,
   }
 }
 
