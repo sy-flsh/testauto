@@ -9,6 +9,7 @@ import type { TestCase, TestCaseStatus } from '../types'
 type TestCaseBulkEditValues = {
   status: TestCaseStatus | ''
   priority: Priority | ''
+  tagMode: 'keep' | 'add' | 'remove' | 'replace'
   tagsText: string
 }
 
@@ -26,6 +27,7 @@ export function TestCaseBulkEditPanel({
   const [values, setValues] = useState<TestCaseBulkEditValues>({
     status: '',
     priority: '',
+    tagMode: 'keep',
     tagsText: '',
   })
 
@@ -112,8 +114,32 @@ export function TestCaseBulkEditPanel({
 
         <label className="block">
           <span className="text-sm font-medium text-slate-700">태그</span>
-          <Input
+          <Select
             className="mt-1 w-full"
+            value={values.tagMode}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                tagMode: event.target.value as TestCaseBulkEditValues['tagMode'],
+              }))
+            }
+          >
+            <option value="keep">기존 태그 유지</option>
+            <option value="add">태그 추가</option>
+            <option value="remove">태그 제거</option>
+            <option value="replace">태그 덮어쓰기</option>
+          </Select>
+          <p className="mt-1 text-xs text-slate-500">
+            {values.tagMode === 'keep'
+              ? '입력값은 무시하고 기존 태그를 유지합니다.'
+              : values.tagMode === 'add'
+                ? '입력한 태그를 기존 태그에 합치고 중복을 제거합니다.'
+                : values.tagMode === 'remove'
+                  ? '입력한 태그만 기존 태그에서 제거합니다.'
+                  : '입력한 태그로 기존 태그 전체를 교체합니다.'}
+          </p>
+          <Input
+            className="mt-2 w-full"
             value={values.tagsText}
             onChange={(event) =>
               setValues((current) => ({
@@ -124,7 +150,7 @@ export function TestCaseBulkEditPanel({
             placeholder="예: 회귀, 로그인, 핵심"
           />
           <p className="mt-1 text-xs text-slate-500">
-            입력한 태그로 덮어씁니다. 비워두면 태그를 유지합니다.
+            태그는 쉼표로 구분합니다. 공백과 빈 값은 무시합니다.
           </p>
         </label>
       </div>
@@ -136,7 +162,11 @@ export function TestCaseBulkEditPanel({
         <Button
           variant="primary"
           onClick={() => onApply(values)}
-          disabled={!values.status && !values.priority && !values.tagsText.trim()}
+          disabled={
+            !values.status &&
+            !values.priority &&
+            (values.tagMode === 'keep' || !values.tagsText.trim())
+          }
         >
           일괄 적용
         </Button>

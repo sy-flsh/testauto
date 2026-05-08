@@ -21,7 +21,11 @@ import { TestCaseBulkEditPanel } from '../features/test-cases/components/TestCas
 import { TestCaseQuickEditPanel } from '../features/test-cases/components/TestCaseQuickEditPanel'
 import { TestCaseCsvImportPanel } from '../features/test-cases/import/TestCaseCsvImportPanel'
 import { useTestCaseStore } from '../features/test-cases/store'
-import { createTestCaseId, normalizeTags } from '../features/test-cases/utils'
+import {
+  createTestCaseId,
+  normalizeTagList,
+  normalizeTags,
+} from '../features/test-cases/utils'
 import type { TestCaseStatus } from '../features/test-cases/types'
 import type { Priority } from '../types/common'
 
@@ -413,26 +417,39 @@ export function TestCasesPage() {
           }
         >
           {isBulkEditing ? (
-            <TestCaseBulkEditPanel
-              key={selectedTestCaseIds.join('-')}
-              selectedTestCases={selectedTestCases}
-              onClearSelection={clearSelectedTestCases}
-              onApply={(values) => {
+          <TestCaseBulkEditPanel
+            key={selectedTestCaseIds.join('-')}
+            selectedTestCases={selectedTestCases}
+            onClearSelection={clearSelectedTestCases}
+            onApply={(values) => {
                 const hasStatus = Boolean(values.status)
                 const hasPriority = Boolean(values.priority)
-                const hasTags = values.tagsText.trim().length > 0
-                const nextTags = hasTags ? normalizeTags(values.tagsText) : null
+                const inputTags = normalizeTags(values.tagsText)
 
                 bulkUpdateTestCases(selectedTestCaseIds, (current) => ({
                   ...current,
                   ...(hasStatus ? { status: values.status as TestCaseStatus } : {}),
                   ...(hasPriority ? { priority: values.priority as Priority } : {}),
-                  ...(nextTags ? { tags: nextTags } : {}),
+                  ...(values.tagMode === 'add' && inputTags.length
+                    ? {
+                        tags: normalizeTagList([...current.tags, ...inputTags]),
+                      }
+                    : {}),
+                  ...(values.tagMode === 'remove' && inputTags.length
+                    ? {
+                        tags: current.tags.filter(
+                          (tag) => !inputTags.includes(tag.trim()),
+                        ),
+                      }
+                    : {}),
+                  ...(values.tagMode === 'replace' && inputTags.length
+                    ? { tags: inputTags }
+                    : {}),
                   updatedAt: new Date().toISOString(),
                 }))
                 clearSelectedTestCases()
               }}
-            />
+          />
           ) : (
             <TestCaseQuickEditPanel
               key={quickEditTestCase ? `${quickEditTestCase.id}-${quickEditTestCase.updatedAt}` : 'empty'}

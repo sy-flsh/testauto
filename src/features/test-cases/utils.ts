@@ -39,6 +39,16 @@ export function normalizeTags(value: string) {
   )
 }
 
+export function normalizeTagList(tags: string[]) {
+  return Array.from(
+    new Set(
+      tags
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  )
+}
+
 export function normalizeSteps(steps: TestStep[]) {
   return steps.map((step, index) => ({
     ...step,
