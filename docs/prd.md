@@ -84,7 +84,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 테스트 케이스 수정
 - 테스트 케이스 목록의 행 클릭으로 Quick Edit 패널을 열어 빠르게 수정하고, 가운데 리사이저로 목록과 패널 폭을 조절
 - 테스트 케이스 목록의 체크박스로 여러 케이스를 선택해 Bulk Edit 패널로 상태, 우선순위, 태그를 일괄 변경
-- 테스트 케이스 목록의 체크박스로 여러 케이스를 선택해 Bulk Edit 패널로 상태, 우선순위, 태그를 일괄 변경
+- Test Cases 목록에서 체크박스 드래그로 여러 항목을 연속 선택
 - 테스트 케이스 삭제
 - 연결된 실행 결과 또는 이슈가 있는 테스트 케이스 삭제 차단
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
@@ -116,7 +116,11 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - drawer에서 결과 상태를 변경할 수 있다.
 - 실행자, 실행일, 메모 표시
 - 실행 결과 변경 사항 localStorage 저장
-- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있다.
+- Test Run Detail의 편집 버튼은 별도 Test Run 편집 페이지로 이동한다.
+- Test Run Detail의 실행 결과 목록 상단에 케이스 추가/삭제 버튼이 있다.
+- Test Run Detail의 케이스 추가/삭제 drawer에서는 검색, 상태/우선순위 필터, 체크박스 드래그 다중 선택을 사용할 수 있다.
+- Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있다.
+- drawer에서 메모를 수정하고 즉시 저장할 수 있다.
 
 ### 이슈
 
@@ -1018,11 +1022,8 @@ fallback 처리:
 
 기능 요구사항:
 
-- 사용자는 Test Run 생성 시 현재 프로젝트의 테스트 케이스 목록을 볼 수 있어야 한다.
-- 사용자는 테스트 케이스를 복수 선택할 수 있어야 한다.
-- 사용자는 선택된 테스트 케이스를 해제할 수 있어야 한다.
-- 사용자는 전체 선택/해제를 사용할 수 있어야 한다.
-- 사용자는 Test Run Detail에서 일부 실행 결과를 선택해 결과 상태를 일괄 변경할 수 있어야 한다.
+- Test Run 생성 시 현재 프로젝트의 테스트 케이스 목록을 볼 수 있어야 한다.
+- 테스트 케이스를 복수 선택하고 선택된 케이스를 해제하거나 전체 선택/해제할 수 있어야 한다.
 - 테스트 케이스 목록에는 제목, 상태, 우선순위, 태그가 표시되어야 한다.
 - 테스트 케이스가 없는 프로젝트에서는 선택 영역에 빈 상태 안내를 표시해야 한다.
 - Test Run 저장 시 선택된 테스트 케이스별 TestRunResult가 생성되어야 한다.
@@ -1030,14 +1031,12 @@ fallback 처리:
 - 생성된 TestRunResult는 `testRunId`와 `testCaseId`를 가져야 한다.
 - Test Run 생성 후 사용자는 해당 Test Run Detail 페이지로 이동해야 한다.
 - Test Run Detail에서는 선택된 테스트 케이스와 실행 결과가 연결되어 보여야 한다.
-- Test Run Detail에서 현재 프로젝트의 테스트 케이스를 추가해 기존 실행에 붙일 수 있어야 한다.
-- 추가 가능한 테스트 케이스는 현재 Test Run에 아직 포함되지 않은 케이스만 보여야 한다.
 - Test Run Detail의 편집 버튼은 별도 Test Run 편집 페이지로 이동해야 하며, 해당 페이지에서 테스트 실행명, 설명/메모, 상태를 편집하고 삭제할 수 있어야 한다.
+- Test Run Detail의 실행 결과 목록 상단에 케이스 추가/삭제 버튼을 제공한다.
+- 케이스 추가/삭제 drawer에서는 검색, 상태/우선순위 필터, 체크박스 드래그 다중 선택을 사용할 수 있다.
 - Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열려야 한다.
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있어야 한다.
 - 결과 상태 변경은 drawer 내부와 작은 bulk action bar에서 수행하고, 목록은 Badge 표시 중심으로 유지해야 한다.
-- Test Run Detail의 결과/추가/삭제 목록에서는 체크박스를 드래그해 여러 케이스를 선택할 수 있어야 한다.
-- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있어야 한다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동해야 한다.
 - 마지막 테스트 케이스에서 결과를 변경하면 완료 안내를 유지해야 한다.
 - drawer 하단에는 테스트 케이스 상세보기 보조 버튼이 있어야 한다.
@@ -1077,23 +1076,21 @@ fallback 처리:
 - 케이스 추가는 작은 drawer 또는 modal에서 현재 프로젝트의 추가 가능한 테스트 케이스를 선택하는 방식으로 동작한다.
 - Test Run Detail에서 여러 결과를 선택하면 작은 bulk action bar가 나타나고 결과 상태를 일괄 변경할 수 있어야 한다.
 
-완료 기준:
+- 완료 기준:
 
 - Test Run 생성 시 현재 프로젝트의 테스트 케이스를 복수 선택할 수 있다.
 - 선택한 테스트 케이스 수만큼 TestRunResult 초안이 생성된다.
 - 생성된 TestRunResult의 초기 결과 상태가 `untested`다.
 - Test Run 생성 후 해당 Test Run Detail로 이동한다.
 - Test Run Detail에서 선택된 테스트 케이스와 실행 결과가 연결되어 보인다.
-- Test Run Detail에서 케이스 추가 버튼으로 현재 프로젝트의 테스트 케이스를 여러 개 추가할 수 있다.
+- Test Run Detail의 케이스 추가/삭제 버튼으로 현재 프로젝트의 테스트 케이스를 추가하거나 현재 실행의 케이스를 제거할 수 있다.
 - Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
 - Test Run Detail에서 여러 결과를 선택해 상태를 일괄 변경할 수 있다.
 - bulk 일괄 변경은 테이블 레이아웃을 크게 밀어내지 않는 작은 액션 바로 제공된다.
-- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
 - 마지막 테스트 케이스에서는 완료 안내를 표시한다.
 - drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
-- Test Run Detail에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있다.
-- drawer에서 메모를 수정하고 즉시 저장할 수 있다.
+- drawer에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있고 메모를 즉시 저장할 수 있다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작이 유지된다.
 - 새로고침 후 localStorage 기반 TestRun/TestRunResult 데이터가 유지된다.
 
@@ -1104,11 +1101,10 @@ fallback 처리:
 - 테스트 케이스를 여러 개 선택하고 저장하면 선택 수만큼 TestRunResult가 생성된다.
 - 생성 후 Test Run Detail로 이동한다.
 - Test Run Detail에 선택된 테스트 케이스들이 `untested` 상태로 표시된다.
-- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
-- Test Run Detail에서 케이스 추가 버튼을 통해 누락된 테스트 케이스를 현재 실행에 추가할 수 있다.
+- Test Run Detail에서 케이스 추가 버튼으로 누락된 테스트 케이스를 추가할 수 있다.
+- Test Run Detail에서 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 제거할 수 있다.
 - Test Run Detail에서 여러 결과를 선택하면 작은 bulk action bar가 표시된다.
 - bulk action bar에서 결과 상태를 일괄 변경할 수 있다.
-- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
 - 마지막 테스트 케이스에서는 완료 안내를 표시한다.
 - drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
@@ -1117,7 +1113,7 @@ fallback 처리:
 - 테스트 케이스를 선택하지 않고 저장하려 하면 안내 문구가 표시된다.
 - 테스트 케이스가 없는 프로젝트에서는 빈 상태 안내가 표시된다.
 - 기존 Test Case 생성/수정/삭제, Search, Dashboard, Command Center, AI Generator가 기존처럼 동작한다.
-- Test Run Detail에서 추가된 케이스는 실행 결과 목록과 요약 카드에 즉시 반영된다.
+- Test Run Detail에서 추가/삭제된 케이스는 실행 결과 목록과 요약 카드에 즉시 반영된다.
 
 리스크:
 
@@ -1125,7 +1121,6 @@ fallback 처리:
 - 기존 localStorage store에서 여러 엔티티를 동시에 저장할 때 상태 업데이트 순서에 주의해야 한다.
 - 실행 대상 테스트 케이스가 많은 경우 생성 모달이 복잡해질 수 있다.
 - 테스트 케이스 삭제 이후 기존 TestRunResult의 연결이 끊어질 수 있다.
-- 초기 상태명을 `untested`와 `not_run` 중 무엇으로 통일할지 기존 타입과 맞춰야 한다.
 
 향후 백엔드 연동 시 고려사항:
 
@@ -1469,9 +1464,61 @@ TODO:
 - 백엔드 단독 typecheck/build 검증
 - 백엔드 단독 CRUD smoke test
 - 인증/권한은 이번 단계 제외
-- localStorage 저장소를 API 저장소로 교체
 - 실제 OpenAI API 연동은 이번 단계 제외
 - 배포 설정은 이번 단계 제외
+
+### Phase 6-1: 프론트엔드 API 전환
+
+Status: TODO
+
+목표:
+
+- 프론트엔드가 localStorage 중심에서 백엔드 API 중심으로 단계적으로 전환되도록 한다.
+- 기존 localStorage 기반 기능을 한 번에 제거하지 않고, 전환 구간에서는 필요 시 fallback 또는 임시 백업 정책을 검토한다.
+- 우선 Test Case CRUD부터 API 기반으로 전환하고, 이후 Search / Dashboard, Test Run, Test Result, Test Plan, Defect 순서로 확장한다.
+
+이번 Phase에서 구현할 범위:
+
+- 프론트엔드 API client 계층 추가
+- `VITE_API_BASE_URL` 환경변수 사용
+- Test Case 목록 조회 API 연동
+- Test Case 생성 API 연동
+- Test Case 수정 API 연동
+- Test Case 삭제 API 연동
+- loading / error 상태 처리
+- API 실패 시 localStorage fallback 정책 검토
+- README.md에 프론트엔드/백엔드 실행 방법 추가
+
+이번 Phase에서 제외할 범위:
+
+- 인증/권한
+- 전체 도메인 API 전환
+- OpenAI API 변경
+- Test Run / Test Result / Test Plan / Defect API 전환
+- 배포 환경 설정
+
+전환 우선순위:
+
+1. Test Case 목록 조회
+2. Test Case 생성
+3. Test Case 수정
+4. Test Case 삭제
+5. Search / Dashboard 반영
+6. 이후 Test Run, Test Result, Test Plan, Defect 순서로 확장
+
+완료 기준:
+
+- Test Case CRUD가 백엔드 API를 통해 동작한다.
+- API 응답 실패/로딩 상태가 화면에서 자연스럽게 처리된다.
+- fallback 또는 임시 백업 정책은 PRD에 명시된 기준에 따라 동작한다.
+- Search / Dashboard가 API 기반 Test Case 변경을 반영한다.
+- README에 프론트엔드와 백엔드를 함께 실행하는 방법이 문서화된다.
+
+리스크:
+
+- 전환 초기에 localStorage와 API 데이터의 기준이 어긋날 수 있다.
+- fallback 정책이 불명확하면 사용자는 저장 방식이 바뀐 사실을 체감하기 어렵다.
+- Test Case CRUD부터 전환할 때 목록/상세/검색의 데이터 동기화 범위를 명확히 하지 않으면 회귀가 생길 수 있다.
 
 ### Phase 7: 협업 기능
 
