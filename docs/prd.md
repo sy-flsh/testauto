@@ -4,7 +4,7 @@
 
 TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크스페이스다. 단순 테스트 케이스 저장소가 아니라, 워크스페이스와 프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션, 릴리즈 리스크를 한 곳에서 확인하고 관리하는 것을 목표로 한다.
 
-현재 제품은 React, TypeScript, Vite, Tailwind CSS 기반의 프론트엔드 MVP다. 백엔드 초안은 추가되어 있으며 AI 테스트 케이스 초안 생성 API만 프론트엔드와 연결되어 있다. 인증과 DB 기반 프론트 저장 전환은 아직 없으며 mock data와 localStorage 기반 상태 저장으로 주요 사용 흐름을 검증한다.
+현재 제품은 React, TypeScript, Vite, Tailwind CSS 기반의 프론트엔드 MVP다. 백엔드 초안은 추가되어 있으며 AI 테스트 케이스 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있다. 인증은 아직 없으며, 나머지 도메인과 백업 데이터는 mock data와 localStorage 기반 상태 저장으로 주요 사용 흐름을 검증한다.
 
 제품 정의:
 
@@ -89,7 +89,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 연결된 실행 결과 또는 이슈가 있는 테스트 케이스 삭제 차단
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 사전 조건, 테스트 절차, 기대 결과 관리
-- 테스트 케이스 변경 사항 localStorage 저장
+- 테스트 케이스 변경 사항은 백엔드 API 우선 저장, localStorage backup 유지
 - CSV 가져오기를 통한 테스트 케이스 일괄 등록
 - CSV 영어/한국어 컬럼 매핑, 필수값 검증, 미리보기, 정상 행 선택 저장
 - AI 테스트 케이스 초안 생성 화면
@@ -97,7 +97,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 기능 설명, 화면 유형, 테스트 유형 기반 rule-based mock 초안 생성
 - OpenAI API 기반 테스트 케이스 초안 생성 API
 - AI 생성 API 실패 시 rule-based fallback
-- 생성된 초안 선택 저장 및 기존 테스트 케이스 localStorage 저장 구조 반영
+- 생성된 초안 선택 저장 및 기존 테스트 케이스 localStorage backup 반영
 
 ### 테스트 실행
 
@@ -303,19 +303,19 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ## 8. 데이터 저장 방식
 
-현재 프론트엔드는 AI 테스트 케이스 초안 생성 API만 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으나, 기존 React/Vite 화면의 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
+현재 프론트엔드는 AI 테스트 케이스 초안 생성 API와 Test Case CRUD API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으나, Test Run / Test Result / Defect / QA Action 등 나머지 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
 
 ### 현재 저장 계층
 
 - `backend/`
   - PostgreSQL 기준 Prisma schema와 REST API 초안을 제공한다.
-  - AI 테스트 케이스 초안 생성 API만 프론트엔드와 연결되어 있다.
-  - TestCase CRUD 저장 흐름의 source of truth는 아직 localStorage다.
+  - AI 테스트 케이스 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있다.
+  - TestCase CRUD 저장 흐름의 source of truth는 API이며, localStorage는 fallback / migration backup으로 유지한다.
 - `src/data/mockData.ts`
   - 초기 mock data를 제공한다.
   - QA 액션과 일부 관계 데이터의 기준 데이터로 사용된다.
 - `src/features/test-cases/store.ts`
-  - 테스트 케이스 전용 localStorage store.
+  - 테스트 케이스 전용 API 우선 store.
   - 저장 key: `testops-mvp:test-cases:v1`
 - `src/app/dataStore.ts`
   - 워크스페이스, 사용자, 프로젝트, 테스트 실행, 테스트 실행 결과, 이슈를 관리한다.
@@ -1151,7 +1151,7 @@ fallback 처리:
 
 ### 백엔드/API/DB 전환
 
-이 섹션은 백엔드와 DB 도입 범위를 추적한다. 현재 제품의 프론트엔드는 React + TypeScript + Vite 기반 MVP이며, mock data와 localStorage로 주요 흐름을 검증한다. `backend/`에는 Node.js + Express + TypeScript 백엔드, PostgreSQL DB, Prisma ORM 기반 API 초안이 추가되었다. 다음 목표는 백엔드 단독 검증 후 프론트엔드 API adapter를 도입해 localStorage 기반 데이터를 단계적으로 API/DB 기반 저장소로 전환하는 것이다.
+이 섹션은 백엔드와 DB 도입 범위를 추적한다. 현재 제품의 프론트엔드는 React + TypeScript + Vite 기반 MVP이며, mock data와 localStorage로 주요 흐름을 검증한다. `backend/`에는 Node.js + Express + TypeScript 백엔드, PostgreSQL DB, Prisma ORM 기반 API 초안이 추가되었다. 다음 목표는 백엔드 단독 검증 후 프론트엔드 API adapter를 도입해 localStorage 기반 데이터를 단계적으로 API/DB 기반 저장소로 전환하는 것이다. Test Case CRUD는 이미 API 우선으로 전환되었고, localStorage는 fallback / migration backup으로 유지한다.
 
 백엔드 도입 목적:
 
@@ -1467,29 +1467,28 @@ TODO:
 - 실제 OpenAI API 연동은 이번 단계 제외
 - 배포 설정은 이번 단계 제외
 
-### Phase 6-1: 프론트엔드 API 전환
+### Phase 6-1: 프론트엔드 Test Case API 전환
 
-Status: TODO
+Status: Partially Completed
 
-목표:
-
-- 프론트엔드가 localStorage 중심에서 백엔드 API 중심으로 단계적으로 전환되도록 한다.
-- 기존 localStorage 기반 기능을 한 번에 제거하지 않고, 전환 구간에서는 필요 시 fallback 또는 임시 백업 정책을 검토한다.
-- 우선 Test Case CRUD부터 API 기반으로 전환하고, 이후 Search / Dashboard, Test Run, Test Result, Test Plan, Defect 순서로 확장한다.
-
-이번 Phase에서 구현할 범위:
+완료:
 
 - 프론트엔드 API client 계층 추가
-- `VITE_API_BASE_URL` 환경변수 사용
+- `VITE_API_BASE_URL` 환경변수 기반 API base URL 사용
+- 개발 환경 CORS 설정으로 `http://localhost:5173`과 `http://127.0.0.1:5173` 허용
 - Test Case 목록 조회 API 연동
 - Test Case 생성 API 연동
 - Test Case 수정 API 연동
 - Test Case 삭제 API 연동
 - loading / error 상태 처리
-- API 실패 시 localStorage fallback 정책 검토
-- README.md에 프론트엔드/백엔드 실행 방법 추가
+- API 실패 시 localStorage fallback / backup 정책 적용
+- AppLayout에서 현재 워크스페이스의 Test Case 데이터를 API로 hydrate
+- Test Cases 목록/상세/생성/수정/삭제가 API 우선으로 동작
+- Search / Dashboard / Command Center가 동일한 TestCase store를 통해 최신 TestCase 데이터를 반영
+- README에 프론트엔드와 백엔드를 함께 실행하는 방법이 문서화된다
+- 개발 환경에서 프론트엔드 origin이 백엔드 CORS 허용 목록에 포함된다
 
-이번 Phase에서 제외할 범위:
+이번 Phase에서 구현하지 않을 범위:
 
 - 인증/권한
 - 전체 도메인 API 전환
@@ -1511,8 +1510,9 @@ Status: TODO
 - Test Case CRUD가 백엔드 API를 통해 동작한다.
 - API 응답 실패/로딩 상태가 화면에서 자연스럽게 처리된다.
 - fallback 또는 임시 백업 정책은 PRD에 명시된 기준에 따라 동작한다.
-- Search / Dashboard가 API 기반 Test Case 변경을 반영한다.
+- Search / Dashboard / Command Center가 API 기반 Test Case 변경을 반영한다.
 - README에 프론트엔드와 백엔드를 함께 실행하는 방법이 문서화된다.
+- 개발 환경에서 프론트엔드 origin이 백엔드 CORS 허용 목록에 포함된다.
 
 리스크:
 

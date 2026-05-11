@@ -1,8 +1,8 @@
 # TestOps Workspace MVP
 
-React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재 프론트엔드는 mock data와 localStorage를 사용하며, 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
+React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재 프론트엔드는 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
 
-Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backend/`에 추가되어 있습니다. AI 초안 생성 API만 Generator 화면과 연결되어 있고, 테스트 케이스 저장은 localStorage 기반 흐름을 유지합니다.
+Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backend/`에 추가되어 있습니다. AI 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있고, localStorage는 fallback/migration backup으로 유지합니다.
 
 제품 방향성과 차별화 전략, Roadmap은 [docs/prd.md](docs/prd.md)를 참고하세요.
 
@@ -13,7 +13,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - 프로젝트 기준 Dashboard
 - Command Center 기반 QA 액션 큐
 - 테스트 케이스 목록, 필터, 상세 화면
-- localStorage 기반 테스트 케이스 생성/수정/삭제
+- 백엔드 API 기반 테스트 케이스 생성/수정/삭제와 localStorage fallback backup
 - Test Cases 목록에서 행 클릭 Quick Edit와 체크박스 Bulk Edit(태그 유지/추가/제거/덮어쓰기)
 - CSV 가져오기를 통한 테스트 케이스 일괄 등록
 - 기능명과 상세 기능 설명 기반 OpenAI 테스트 케이스 초안 생성
@@ -24,7 +24,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - mock data 기반 테스트 자산 관계 표현
 - Zustand 기반 현재 워크스페이스/프로젝트/검색어 상태 관리
 
-테스트 케이스는 생성/수정/삭제 결과가 localStorage에 저장되며 새로고침 후에도 유지됩니다. 테스트 실행 생성과 실행 결과 초안도 localStorage에 저장됩니다. 결함, QA 액션의 생성/수정은 아직 구현되지 않았습니다.
+테스트 케이스는 생성/수정/삭제 결과가 백엔드 API에 저장되며, localStorage는 fallback/migration backup으로 유지됩니다. 테스트 실행 생성과 실행 결과 초안도 localStorage에 저장됩니다. 결함, QA 액션의 생성/수정은 아직 구현되지 않았습니다.
 
 ## 주요 화면
 
@@ -145,17 +145,18 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 
 ## 데이터 저장 방식
 
-현재 프론트엔드는 DB에 연결되어 있지 않습니다. 테스트 케이스는 localStorage에 저장됩니다.
+현재 프론트엔드는 DB에 연결되어 있지 않습니다. 테스트 케이스는 백엔드 API를 우선 사용하고 localStorage는 fallback/backup으로 유지합니다.
 
 - 워크스페이스, 프로젝트, 테스트 실행, 테스트 실행 결과, 결함, QA 액션은 `src/data/mockData.ts`의 정적 mock data를 초기값으로 사용합니다.
 - 테스트 실행과 테스트 실행 결과 생성 데이터는 Zustand persist 기반 localStorage에 저장됩니다.
-- 테스트 케이스는 최초 실행 시 `src/data/mockData.ts`의 mock data를 localStorage에 초기화한 뒤 localStorage 값을 우선 사용합니다.
+- 테스트 케이스는 최초 실행 시 `src/data/mockData.ts`의 mock data를 localStorage에 초기화한 뒤 백엔드 API를 우선 사용하고, localStorage는 fallback/backup으로 남겨 둡니다.
 - localStorage key는 `testops-mvp:test-cases:v1`입니다.
-- CSV 가져오기로 저장한 테스트 케이스도 같은 localStorage 구조에 저장됩니다.
-- AI Generator에서 선택 저장한 초안도 같은 테스트 케이스 localStorage 구조에 저장됩니다.
+- CSV 가져오기로 저장한 테스트 케이스도 API 우선 저장을 사용하고, 실패 시 localStorage backup을 유지합니다.
+- AI Generator에서 선택 저장한 초안도 API 우선 저장을 사용하고, 실패 시 localStorage backup을 유지합니다.
 - 앱 상태 일부는 Zustand store에서 관리합니다.
 - 현재 워크스페이스, 프로젝트, 검색어는 프론트엔드 상태입니다.
 - 백엔드 API 초안은 `backend/`에 있으며, AI 테스트 케이스 초안 생성 API는 Generator 화면에서 호출합니다. OpenAI API Key는 백엔드 환경 변수로만 관리합니다.
+- 프론트엔드가 Test Case API를 직접 호출하려면 `VITE_API_BASE_URL=http://localhost:4000/api`를 설정합니다.
 
 ## Backend
 
@@ -170,7 +171,20 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 - PostgreSQL
 - Docker Compose 기반 로컬 PostgreSQL
 
-현재 백엔드는 AI 초안 생성 API만 프론트엔드와 연결되어 있습니다. 기존 localStorage 저장 구조와 화면 동작은 유지됩니다.
+현재 백엔드는 AI 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있습니다. 기존 localStorage는 fallback/migration backup으로 유지됩니다.
+
+### 프론트엔드 / 백엔드 함께 실행하기
+
+현재 프론트엔드는 기본적으로 localStorage 기반으로 동작합니다. 백엔드 API 전환을 준비하거나 백엔드 API를 함께 확인하려면 아래 순서로 실행합니다.
+
+1. `backend/.env`를 생성하고 `backend/README.md`의 안내대로 DB와 OpenAI 환경 변수를 설정합니다.
+2. 백엔드에서 Prisma migration과 seed를 실행한 뒤 `npm run dev`로 백엔드 서버를 띄웁니다.
+3. 프론트엔드 루트에서 `npm install` 후 `npm run dev`로 Vite 개발 서버를 띄웁니다.
+4. 프론트엔드가 API를 직접 호출하는 단계에서는 `.env` 또는 `.env.local`에 `VITE_API_BASE_URL=http://localhost:4000/api`를 설정합니다.
+5. 백엔드 `.env`에는 `CORS_ORIGIN=http://localhost:5173,http://127.0.0.1:5173` 또는 `FRONTEND_ORIGIN`을 설정합니다.
+6. 루트 `.env.example`와 `backend/.env.example`를 참고해 환경 변수를 맞춥니다.
+7. `.env.local`은 커밋하지 않습니다.
+8. 아직 API로 전환되지 않은 기능은 localStorage 흐름을 유지합니다.
 
 ## 기술스택
 

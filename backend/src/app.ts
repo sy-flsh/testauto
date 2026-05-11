@@ -1,7 +1,7 @@
 import cors from "cors";
 import express from "express";
 import morgan from "morgan";
-import { env } from "./config/env";
+import { corsOrigins, env } from "./config/env";
 import { errorHandler } from "./middleware/errorHandler";
 import { notFound } from "./middleware/notFound";
 import { activityEventRouter } from "./modules/activity-events/activityEvent.routes";
@@ -16,11 +16,27 @@ import { workspaceRouter } from "./modules/workspaces/workspace.routes";
 
 export const app = express();
 
+const corsOptions = {
+  origin(origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) {
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+
+    if (corsOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    callback(null, false);
+  },
+  credentials: false,
+  optionsSuccessStatus: 204
+};
+
+app.options("*", cors(corsOptions));
 app.use(
-  cors({
-    origin: env.CORS_ORIGIN,
-    credentials: true
-  })
+  cors(corsOptions)
 );
 app.use(express.json());
 app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));

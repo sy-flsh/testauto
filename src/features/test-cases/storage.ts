@@ -42,6 +42,7 @@ export function isValidTestCase(value: unknown): value is TestCase {
     Array.isArray(testCase.steps) &&
     testCase.steps.every(isValidStep) &&
     isString(testCase.createdBy) &&
+    (testCase.createdAt === undefined || isString(testCase.createdAt)) &&
     isString(testCase.updatedAt)
   )
 }

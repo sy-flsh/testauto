@@ -21,6 +21,7 @@ export type TestCase = {
   tags: string[]
   steps: TestStep[]
   createdBy: string
+  createdAt?: string
   updatedAt: string
 }
 

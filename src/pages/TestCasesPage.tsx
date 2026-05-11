@@ -47,6 +47,10 @@ export function TestCasesPage() {
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const testCases = useTestCaseStore((state) => state.testCases)
+  const isLoadingTestCases = useTestCaseStore((state) => state.isLoading)
+  const testCaseMessage = useTestCaseStore((state) => state.message)
+  const testCaseMessageTone = useTestCaseStore((state) => state.messageTone)
+  const clearTestCaseMessage = useTestCaseStore((state) => state.clearMessage)
   const createTestCase = useTestCaseStore((state) => state.createTestCase)
   const createTestCases = useTestCaseStore((state) => state.createTestCases)
   const updateTestCase = useTestCaseStore((state) => state.updateTestCase)
@@ -233,8 +237,8 @@ export function TestCasesPage() {
           workspaceId={workspace.id}
           projectId={project.id}
           onCancel={() => setIsImportingCsv(false)}
-          onImport={(importedCases) => {
-            createTestCases(importedCases)
+          onImport={async (importedCases) => {
+            await createTestCases(importedCases)
             setIsImportingCsv(false)
           }}
         />
@@ -247,9 +251,9 @@ export function TestCasesPage() {
               setIsCreatingManually(false)
               setSearchParams({})
             }}
-            onSubmit={(values) => {
+            onSubmit={async (values) => {
               const id = createTestCaseId()
-              createTestCase({
+              const created = await createTestCase({
                 id,
                 workspaceId: workspace.id,
                 projectId: project.id,
@@ -265,9 +269,32 @@ export function TestCasesPage() {
               })
               setIsCreatingManually(false)
               setSearchParams({})
-              navigate(`/w/${workspace.id}/projects/${project.id}/test-cases/${id}`)
+              navigate(
+                `/w/${workspace.id}/projects/${project.id}/test-cases/${created.id}`,
+              )
             }}
           />
+        </div>
+      ) : null}
+      {testCaseMessage ? (
+        <div
+          className={`mb-3 rounded-lg border px-3 py-2 text-sm shadow-[0_1px_1px_rgba(15,23,42,0.025)] ${
+            testCaseMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p>{testCaseMessage}</p>
+            <Button variant="ghost" onClick={clearTestCaseMessage}>
+              닫기
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {isLoadingTestCases ? (
+        <div className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-700 shadow-[0_1px_1px_rgba(15,23,42,0.025)]">
+          백엔드에서 테스트 케이스를 불러오는 중입니다.
         </div>
       ) : null}
       <div className="mb-3 rounded-lg border border-slate-200/70 bg-white px-3 py-2 text-sm text-slate-500 shadow-[0_1px_1px_rgba(15,23,42,0.025)]">
@@ -426,7 +453,7 @@ export function TestCasesPage() {
                 const hasPriority = Boolean(values.priority)
                 const inputTags = normalizeTags(values.tagsText)
 
-                bulkUpdateTestCases(selectedTestCaseIds, (current) => ({
+                void bulkUpdateTestCases(selectedTestCaseIds, (current) => ({
                   ...current,
                   ...(hasStatus ? { status: values.status as TestCaseStatus } : {}),
                   ...(hasPriority ? { priority: values.priority as Priority } : {}),
@@ -456,7 +483,7 @@ export function TestCasesPage() {
               testCase={quickEditTestCase}
               onClose={() => setQuickEditCaseId(null)}
               onSave={(testCase) => {
-                updateTestCase(testCase.id, () => testCase)
+                void updateTestCase(testCase.id, () => testCase)
               }}
             />
           )}

@@ -20,6 +20,9 @@ Node.js, Express, TypeScript, Prisma, PostgreSQL 기반 TestOps Workspace 백엔
 cp .env.example .env
 ```
 
+개발 중 프론트엔드가 Vite dev server(`http://localhost:5173` 또는 `http://127.0.0.1:5173`)로 실행되면
+`CORS_ORIGIN` 또는 `FRONTEND_ORIGIN`에 해당 origin을 넣어 둡니다. 기본 예시는 `.env.example`을 따릅니다.
+
 OpenAI API 기반 테스트 케이스 초안 생성을 사용하려면 백엔드 `.env`에 `OPENAI_API_KEY`를 설정합니다. 키가 없거나 API 호출이 실패하면 프론트엔드는 기존 rule-based 생성 방식으로 fallback합니다.
 
 ## PostgreSQL 실행

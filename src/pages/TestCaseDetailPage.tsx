@@ -16,6 +16,9 @@ export function TestCaseDetailPage() {
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const testCases = useTestCaseStore((state) => state.testCases)
+  const testCaseMessage = useTestCaseStore((state) => state.message)
+  const testCaseMessageTone = useTestCaseStore((state) => state.messageTone)
+  const clearTestCaseMessage = useTestCaseStore((state) => state.clearMessage)
   const updateTestCase = useTestCaseStore((state) => state.updateTestCase)
   const deleteTestCase = useTestCaseStore((state) => state.deleteTestCase)
   const [isEditing, setIsEditing] = useState(false)
@@ -42,17 +45,35 @@ export function TestCaseDetailPage() {
           </>
         }
       />
+      {testCaseMessage ? (
+        <div
+          className={`mb-4 rounded-lg border px-3 py-2 text-sm shadow-[0_1px_1px_rgba(15,23,42,0.025)] ${
+            testCaseMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p>{testCaseMessage}</p>
+            <Button variant="ghost" onClick={clearTestCaseMessage}>
+              닫기
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {isEditing ? (
         <div className="mb-4">
           <TestCaseForm
             mode="edit"
             initialTestCase={testCase}
             onCancel={() => setIsEditing(false)}
-            onSubmit={(values) => {
-              updateTestCase(testCase.id, (current) =>
+            onSubmit={async (values) => {
+              const updated = await updateTestCase(testCase.id, (current) =>
                 applyTestCaseFormValues(current, values),
               )
-              setIsEditing(false)
+              if (updated) {
+                setIsEditing(false)
+              }
             }}
           />
         </div>
@@ -74,11 +95,13 @@ export function TestCaseDetailPage() {
             </Button>
             <Button
               variant="primary"
-              onClick={() => {
+              onClick={async () => {
                 const result = canDeleteTestCase(testCase.id)
                 if (!result.canDelete) return
-                deleteTestCase(testCase.id)
-                navigate(`/w/${workspace.id}/projects/${project?.id}/test-cases`)
+                const deleted = await deleteTestCase(testCase.id)
+                if (deleted) {
+                  navigate(`/w/${workspace.id}/projects/${project?.id}/test-cases`)
+                }
               }}
               disabled={!canDeleteTestCase(testCase.id).canDelete}
             >

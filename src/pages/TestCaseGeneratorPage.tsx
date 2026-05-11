@@ -156,7 +156,7 @@ export function TestCaseGeneratorPage() {
     )
   }
 
-  function handleSave() {
+  async function handleSave() {
     if (!selectedDrafts.length) {
       setError('저장할 초안을 선택하세요.')
       return
@@ -171,11 +171,14 @@ export function TestCaseGeneratorPage() {
       }),
     )
 
-    createdCases.forEach(createTestCase)
+    const createdResults: TestCase[] = []
+    for (const testCase of createdCases) {
+      createdResults.push(await createTestCase(testCase))
+    }
 
-    if (createdCases.length === 1) {
+    if (createdResults.length === 1) {
       navigate(
-        `/w/${workspace.id}/projects/${project.id}/test-cases/${createdCases[0].id}`,
+        `/w/${workspace.id}/projects/${project.id}/test-cases/${createdResults[0].id}`,
       )
       return
     }
