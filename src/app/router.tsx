@@ -13,6 +13,7 @@ import { TestCaseDetailPage } from '../pages/TestCaseDetailPage'
 import { TestCaseGeneratorPage } from '../pages/TestCaseGeneratorPage'
 import { TestCasesPage } from '../pages/TestCasesPage'
 import { TestRunDetailPage } from '../pages/TestRunDetailPage'
+import { TestRunEditPage } from '../pages/TestRunEditPage'
 import { TestRunsPage } from '../pages/TestRunsPage'
 import { WorkspaceSelectPage } from '../pages/WorkspaceSelectPage'
 import { ProtectedRoute } from '../features/auth/ProtectedRoute'
@@ -52,6 +53,7 @@ export function AppRouter() {
         <Route path="projects/:projectId/test-cases/:caseId" element={<TestCaseDetailPage />} />
         <Route path="projects/:projectId/test-runs" element={<TestRunsPage />} />
         <Route path="projects/:projectId/test-runs/:runId" element={<TestRunDetailPage />} />
+        <Route path="projects/:projectId/test-runs/:runId/edit" element={<TestRunEditPage />} />
         <Route path="projects/:projectId/defects" element={<DefectsPage />} />
         <Route path="projects/:projectId/defects/:defectId" element={<DefectDetailPage />} />
       </Route>

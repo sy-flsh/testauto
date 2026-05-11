@@ -116,6 +116,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - drawer에서 결과 상태를 변경할 수 있다.
 - 실행자, 실행일, 메모 표시
 - 실행 결과 변경 사항 localStorage 저장
+- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있다.
 
 ### 이슈
 
@@ -1029,13 +1030,19 @@ fallback 처리:
 - 생성된 TestRunResult는 `testRunId`와 `testCaseId`를 가져야 한다.
 - Test Run 생성 후 사용자는 해당 Test Run Detail 페이지로 이동해야 한다.
 - Test Run Detail에서는 선택된 테스트 케이스와 실행 결과가 연결되어 보여야 한다.
+- Test Run Detail에서 현재 프로젝트의 테스트 케이스를 추가해 기존 실행에 붙일 수 있어야 한다.
+- 추가 가능한 테스트 케이스는 현재 Test Run에 아직 포함되지 않은 케이스만 보여야 한다.
+- Test Run Detail의 편집 버튼은 별도 Test Run 편집 페이지로 이동해야 하며, 해당 페이지에서 테스트 실행명, 설명/메모, 상태를 편집하고 삭제할 수 있어야 한다.
 - Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열려야 한다.
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있어야 한다.
 - 결과 상태 변경은 drawer 내부와 작은 bulk action bar에서 수행하고, 목록은 Badge 표시 중심으로 유지해야 한다.
+- Test Run Detail의 결과/추가/삭제 목록에서는 체크박스를 드래그해 여러 케이스를 선택할 수 있어야 한다.
+- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있어야 한다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동해야 한다.
 - 마지막 테스트 케이스에서 결과를 변경하면 완료 안내를 유지해야 한다.
 - drawer 하단에는 테스트 케이스 상세보기 보조 버튼이 있어야 한다.
 - drawer에서 테스트 케이스 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있어야 한다.
+- drawer에서 메모를 수정하고 즉시 저장할 수 있어야 한다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작은 변경되지 않아야 한다.
 
 데이터 요구사항:
@@ -1065,6 +1072,9 @@ fallback 처리:
 - 선택하지 않고 저장하려는 경우 안내 문구를 표시한다.
 - 저장 완료 후 Test Run Detail로 이동한다.
 - Test Run Detail은 실행 결과 테이블과 overlay runner drawer 구조를 유지한다.
+- Test Run Detail의 편집 버튼은 별도 Test Run 편집 페이지로 이동해야 하며, 해당 페이지에서 테스트 실행명, 설명/메모, 상태를 편집하고 삭제할 수 있어야 한다.
+- Test Run Detail의 실행 결과 목록 상단 오른쪽에 케이스 추가 버튼을 제공한다.
+- 케이스 추가는 작은 drawer 또는 modal에서 현재 프로젝트의 추가 가능한 테스트 케이스를 선택하는 방식으로 동작한다.
 - Test Run Detail에서 여러 결과를 선택하면 작은 bulk action bar가 나타나고 결과 상태를 일괄 변경할 수 있어야 한다.
 
 완료 기준:
@@ -1074,13 +1084,16 @@ fallback 처리:
 - 생성된 TestRunResult의 초기 결과 상태가 `untested`다.
 - Test Run 생성 후 해당 Test Run Detail로 이동한다.
 - Test Run Detail에서 선택된 테스트 케이스와 실행 결과가 연결되어 보인다.
+- Test Run Detail에서 케이스 추가 버튼으로 현재 프로젝트의 테스트 케이스를 여러 개 추가할 수 있다.
 - Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
 - Test Run Detail에서 여러 결과를 선택해 상태를 일괄 변경할 수 있다.
 - bulk 일괄 변경은 테이블 레이아웃을 크게 밀어내지 않는 작은 액션 바로 제공된다.
+- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
 - 마지막 테스트 케이스에서는 완료 안내를 표시한다.
 - drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
 - Test Run Detail에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있다.
+- drawer에서 메모를 수정하고 즉시 저장할 수 있다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작이 유지된다.
 - 새로고침 후 localStorage 기반 TestRun/TestRunResult 데이터가 유지된다.
 
@@ -1092,15 +1105,19 @@ fallback 처리:
 - 생성 후 Test Run Detail로 이동한다.
 - Test Run Detail에 선택된 테스트 케이스들이 `untested` 상태로 표시된다.
 - Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
+- Test Run Detail에서 케이스 추가 버튼을 통해 누락된 테스트 케이스를 현재 실행에 추가할 수 있다.
 - Test Run Detail에서 여러 결과를 선택하면 작은 bulk action bar가 표시된다.
 - bulk action bar에서 결과 상태를 일괄 변경할 수 있다.
+- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거할 수 있다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
 - 마지막 테스트 케이스에서는 완료 안내를 표시한다.
 - drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
 - drawer에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있다.
+- Test Run Detail에서 추가 가능한 테스트 케이스가 없으면 안내 문구를 표시한다.
 - 테스트 케이스를 선택하지 않고 저장하려 하면 안내 문구가 표시된다.
 - 테스트 케이스가 없는 프로젝트에서는 빈 상태 안내가 표시된다.
 - 기존 Test Case 생성/수정/삭제, Search, Dashboard, Command Center, AI Generator가 기존처럼 동작한다.
+- Test Run Detail에서 추가된 케이스는 실행 결과 목록과 요약 카드에 즉시 반영된다.
 
 리스크:
 

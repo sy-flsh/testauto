@@ -1,18 +1,28 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type PointerEvent as ReactPointerEvent,
+  type SetStateAction,
+} from 'react'
 import { useDataStore } from '../app/dataStore'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
+import { Textarea } from '../components/ui/Textarea'
 import { useTestCaseStore } from '../features/test-cases/store'
+import type { TestCaseStatus } from '../features/test-cases/types'
 import type { TestResultStatus } from '../features/test-runs/types'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel, userName } from '../lib/format'
-import type { StatusTone } from '../types/common'
+import type { Priority, StatusTone } from '../types/common'
 
 function priorityTone(priority?: string): StatusTone {
   if (priority === 'critical') return 'red'
@@ -47,9 +57,26 @@ const DRAWER_WIDTH_KEY = 'testops-mvp:test-runs:runner-drawer-width:v1'
 const DEFAULT_DRAWER_WIDTH = 640
 const MIN_DRAWER_WIDTH = 420
 const MAX_DRAWER_WIDTH = 1120
+const ADD_CASE_DRAWER_WIDTH = 760
+const ADD_CASE_DRAWER_MIN_WIDTH = 640
+const ADD_CASE_DRAWER_MAX_WIDTH = 960
+const ADD_CASE_HIGHLIGHT_DURATION = 1400
+
+const caseStatusOptions: Array<TestCaseStatus | 'all'> = ['all', 'draft', 'ready', 'deprecated']
+const casePriorityOptions: Array<Priority | 'all'> = ['all', 'critical', 'high', 'medium', 'low']
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
+}
+
+type SelectionDragContext = 'results' | 'add-cases' | 'remove-results'
+
+function applyDraggedSelection(current: string[], id: string, nextSelected: boolean) {
+  if (nextSelected) {
+    return current.includes(id) ? current : [...current, id]
+  }
+
+  return current.filter((item) => item !== id)
 }
 
 export function TestRunDetailPage() {
@@ -59,16 +86,32 @@ export function TestRunDetailPage() {
   const testRuns = useDataStore((state) => state.testRuns)
   const testRunResults = useDataStore((state) => state.testRunResults)
   const createTestRunResult = useDataStore((state) => state.createTestRunResult)
+  const bulkCreateTestRunResults = useDataStore((state) => state.bulkCreateTestRunResults)
+  const bulkDeleteTestRunResults = useDataStore((state) => state.bulkDeleteTestRunResults)
   const updateTestRunResult = useDataStore((state) => state.updateTestRunResult)
   const testCases = useTestCaseStore((state) => state.testCases)
   const [isAddingResult, setIsAddingResult] = useState(false)
+  const [isAddingCases, setIsAddingCases] = useState(false)
+  const [isRemovingCases, setIsRemovingCases] = useState(false)
   const [selectedCaseId, setSelectedCaseId] = useState('')
   const [activeResultId, setActiveResultId] = useState('')
   const [selectedResultIds, setSelectedResultIds] = useState<string[]>([])
   const [resultStatus, setResultStatus] = useState<TestResultStatus>('passed')
   const [bulkResultStatus, setBulkResultStatus] = useState<TestResultStatus | ''>('')
   const [note, setNote] = useState('')
+  const [isEditingNote, setIsEditingNote] = useState(false)
+  const [noteDraft, setNoteDraft] = useState('')
+  const [caseQuery, setCaseQuery] = useState('')
+  const [caseStatusFilter, setCaseStatusFilter] = useState<TestCaseStatus | 'all'>('all')
+  const [casePriorityFilter, setCasePriorityFilter] = useState<Priority | 'all'>('all')
+  const [selectedAddCaseIds, setSelectedAddCaseIds] = useState<string[]>([])
+  const [removeCaseQuery, setRemoveCaseQuery] = useState('')
+  const [removeCaseStatusFilter, setRemoveCaseStatusFilter] = useState<TestCaseStatus | 'all'>('all')
+  const [removeCasePriorityFilter, setRemoveCasePriorityFilter] = useState<Priority | 'all'>('all')
+  const [selectedRemoveResultIds, setSelectedRemoveResultIds] = useState<string[]>([])
+  const [recentlyAddedResultIds, setRecentlyAddedResultIds] = useState<string[]>([])
   const [drawerNotice, setDrawerNotice] = useState('')
+  const [isSelectionDragging, setIsSelectionDragging] = useState(false)
   const [drawerWidth, setDrawerWidth] = useState(() => {
     if (typeof window === 'undefined') return DEFAULT_DRAWER_WIDTH
     const stored = window.sessionStorage.getItem(DRAWER_WIDTH_KEY)
@@ -83,6 +126,23 @@ export function TestRunDetailPage() {
     active: false,
     startX: 0,
     startWidth: DEFAULT_DRAWER_WIDTH,
+  })
+  const selectionDragRef = useRef<{
+    active: boolean
+    context: SelectionDragContext | ''
+    nextSelected: boolean
+    visited: Set<string>
+    initialId: string
+    moved: boolean
+    suppressClick: boolean
+  }>({
+    active: false,
+    context: '',
+    nextSelected: false,
+    visited: new Set(),
+    initialId: '',
+    moved: false,
+    suppressClick: false,
   })
   const run = testRuns.find((item) => item.id === runId)
   const projectCases = testCases.filter((testCase) => testCase.projectId === run?.projectId)
@@ -100,6 +160,71 @@ export function TestRunDetailPage() {
     () => new Set(results.map((result) => result.testCaseId)),
     [results],
   )
+  const addableProjectCases = useMemo(
+    () => projectCases.filter((testCase) => !existingResultCaseIds.has(testCase.id)),
+    [existingResultCaseIds, projectCases],
+  )
+  const filteredAddableCases = useMemo(() => {
+    const query = caseQuery.trim().toLowerCase()
+
+    return addableProjectCases.filter((testCase) => {
+      const matchesQuery =
+        !query ||
+        testCase.title.toLowerCase().includes(query) ||
+        testCase.description?.toLowerCase().includes(query) ||
+        testCase.tags.some((tag) => tag.toLowerCase().includes(query))
+      const matchesStatus =
+        caseStatusFilter === 'all' || testCase.status === caseStatusFilter
+      const matchesPriority =
+        casePriorityFilter === 'all' || testCase.priority === casePriorityFilter
+
+      return matchesQuery && matchesStatus && matchesPriority
+    })
+  }, [addableProjectCases, casePriorityFilter, caseQuery, caseStatusFilter])
+  const selectedAddCaseIdSet = useMemo(
+    () => new Set(selectedAddCaseIds),
+    [selectedAddCaseIds],
+  )
+  const selectedAddCases = useMemo(
+    () => addableProjectCases.filter((testCase) => selectedAddCaseIdSet.has(testCase.id)),
+    [addableProjectCases, selectedAddCaseIdSet],
+  )
+  const selectedRemoveResultIdSet = useMemo(
+    () => new Set(selectedRemoveResultIds),
+    [selectedRemoveResultIds],
+  )
+  const removableResults = useMemo(
+    () => results.filter((result) => {
+      const testCase = testCases.find((item) => item.id === result.testCaseId)
+      return Boolean(testCase || result.testCaseId)
+    }),
+    [results, testCases],
+  )
+  const filteredRemovableResults = useMemo(() => {
+    const query = removeCaseQuery.trim().toLowerCase()
+
+    return removableResults.filter((result) => {
+      const testCase = testCases.find((item) => item.id === result.testCaseId)
+      const title = testCase?.title ?? '삭제된 테스트 케이스'
+      const description = testCase?.description ?? ''
+      const tags = testCase?.tags ?? []
+      const matchesQuery =
+        !query ||
+        title.toLowerCase().includes(query) ||
+        description.toLowerCase().includes(query) ||
+        tags.some((tag) => tag.toLowerCase().includes(query))
+      const matchesStatus =
+        removeCaseStatusFilter === 'all' || testCase?.status === removeCaseStatusFilter
+      const matchesPriority =
+        removeCasePriorityFilter === 'all' || testCase?.priority === removeCasePriorityFilter
+
+      return matchesQuery && matchesStatus && matchesPriority
+    })
+  }, [removeCasePriorityFilter, removeCaseQuery, removeCaseStatusFilter, removableResults, testCases])
+  const selectedRemoveResults = useMemo(
+    () => removableResults.filter((result) => selectedRemoveResultIdSet.has(result.id)),
+    [removableResults, selectedRemoveResultIdSet],
+  )
   const activeResultIndex = useMemo(
     () => results.findIndex((result) => result.id === activeResultId),
     [activeResultId, results],
@@ -114,13 +239,20 @@ export function TestRunDetailPage() {
       ? results[activeResultIndex + 1]
       : undefined
   const isDrawerOpen = Boolean(activeResult)
+  const isAnyOverlayOpen = isDrawerOpen || isAddingCases || isRemovingCases
   const isCompactViewport = viewportWidth > 0 && viewportWidth < 768
   const maxAllowedDrawerWidth = viewportWidth
     ? Math.min(MAX_DRAWER_WIDTH, Math.floor(viewportWidth * 0.8))
     : MAX_DRAWER_WIDTH
+  const maxAllowedAddCaseDrawerWidth = viewportWidth
+    ? Math.min(ADD_CASE_DRAWER_MAX_WIDTH, Math.floor(viewportWidth * 0.8))
+    : ADD_CASE_DRAWER_MAX_WIDTH
   const resolvedDrawerWidth = isCompactViewport
     ? viewportWidth
     : clamp(drawerWidth, MIN_DRAWER_WIDTH, maxAllowedDrawerWidth)
+  const resolvedAddCaseDrawerWidth = isCompactViewport
+    ? viewportWidth
+    : clamp(ADD_CASE_DRAWER_WIDTH, ADD_CASE_DRAWER_MIN_WIDTH, maxAllowedAddCaseDrawerWidth)
   const resultSummary = useMemo(
     () => ({
       total: results.length,
@@ -145,6 +277,8 @@ export function TestRunDetailPage() {
     { key: 'skipped', label: '건너뜀', value: resultSummary.skipped, tone: 'blue' },
     { key: 'untested', label: '미실행', value: resultSummary.untested, tone: 'gray' },
   ]
+  const addableCaseCount = addableProjectCases.length
+  const selectedAddCaseCount = selectedAddCases.length
 
   function applyResultStatusChange(
     resultId: string,
@@ -173,6 +307,7 @@ export function TestRunDetailPage() {
         triageStatus: nextStatus === 'failed' ? 'needs_triage' : 'none',
       }
     })
+    setIsEditingNote(false)
 
     if (options?.advance) {
       if (nextStep) {
@@ -193,13 +328,56 @@ export function TestRunDetailPage() {
   }
 
   function openResultDrawer(resultId: string) {
+    setIsAddingCases(false)
     setActiveResultId(resultId)
     setDrawerNotice('')
+    setIsEditingNote(false)
   }
 
   function closeResultDrawer() {
     setActiveResultId('')
     setDrawerNotice('')
+    setIsEditingNote(false)
+  }
+
+  function openCasePickerDrawer() {
+    setIsAddingResult(false)
+    setIsRemovingCases(false)
+    setActiveResultId('')
+    setDrawerNotice('')
+    setIsAddingCases(true)
+    setCaseQuery('')
+    setCaseStatusFilter('all')
+    setCasePriorityFilter('all')
+    setSelectedAddCaseIds([])
+  }
+
+  function closeCasePickerDrawer() {
+    setIsAddingCases(false)
+    setCaseQuery('')
+    setCaseStatusFilter('all')
+    setCasePriorityFilter('all')
+    setSelectedAddCaseIds([])
+  }
+
+  function openCaseRemoveDrawer() {
+    setIsAddingResult(false)
+    setIsAddingCases(false)
+    setActiveResultId('')
+    setDrawerNotice('')
+    setIsRemovingCases(true)
+    setRemoveCaseQuery('')
+    setRemoveCaseStatusFilter('all')
+    setRemoveCasePriorityFilter('all')
+    setSelectedRemoveResultIds([])
+  }
+
+  function closeCaseRemoveDrawer() {
+    setIsRemovingCases(false)
+    setRemoveCaseQuery('')
+    setRemoveCaseStatusFilter('all')
+    setRemoveCasePriorityFilter('all')
+    setSelectedRemoveResultIds([])
   }
 
   function toggleSelectedResultId(resultId: string) {
@@ -210,9 +388,97 @@ export function TestRunDetailPage() {
     )
   }
 
+  function toggleAddCaseSelection(testCaseId: string) {
+    setSelectedAddCaseIds((current) =>
+      current.includes(testCaseId)
+        ? current.filter((id) => id !== testCaseId)
+        : [...current, testCaseId],
+    )
+  }
+
+  function toggleRemoveResultSelection(resultId: string) {
+    setSelectedRemoveResultIds((current) =>
+      current.includes(resultId)
+        ? current.filter((id) => id !== resultId)
+        : [...current, resultId],
+    )
+  }
+
+  function beginSelectionDrag(
+    context: SelectionDragContext,
+    itemId: string,
+    isSelected: boolean,
+  ) {
+    selectionDragRef.current = {
+      active: true,
+      context,
+      nextSelected: !isSelected,
+      visited: new Set(),
+      initialId: itemId,
+      moved: false,
+      suppressClick: false,
+    }
+    setIsSelectionDragging(true)
+  }
+
+  function extendSelectionDrag(
+    context: SelectionDragContext,
+    itemId: string,
+    setSelectedIds: Dispatch<SetStateAction<string[]>>,
+  ) {
+    const dragState = selectionDragRef.current
+    if (!dragState.active || dragState.context !== context || dragState.visited.has(itemId)) {
+      return
+    }
+
+    if (!dragState.moved) {
+      dragState.moved = true
+      dragState.suppressClick = true
+      dragState.visited.add(dragState.initialId)
+      setSelectedIds((current) =>
+        applyDraggedSelection(current, dragState.initialId, dragState.nextSelected),
+      )
+    }
+
+    dragState.visited.add(itemId)
+    setSelectedIds((current) => applyDraggedSelection(current, itemId, dragState.nextSelected))
+  }
+
+  function endSelectionDrag() {
+    selectionDragRef.current.active = false
+    selectionDragRef.current.context = ''
+    selectionDragRef.current.nextSelected = false
+    selectionDragRef.current.visited.clear()
+    selectionDragRef.current.initialId = ''
+    selectionDragRef.current.moved = false
+    selectionDragRef.current.suppressClick = false
+    setIsSelectionDragging(false)
+  }
+
   function clearSelectedResults() {
     setSelectedResultIds([])
     setBulkResultStatus('')
+  }
+
+  function startNoteEdit() {
+    if (!activeResult) return
+    setNoteDraft(activeResult.note ?? '')
+    setIsEditingNote(true)
+  }
+
+  function cancelNoteEdit() {
+    setIsEditingNote(false)
+    setNoteDraft(activeResult?.note ?? '')
+  }
+
+  function saveNoteEdit() {
+    if (!activeResult) return
+
+    updateTestRunResult(activeResult.id, (current) => ({
+      ...current,
+      note: noteDraft.trim() || undefined,
+    }))
+    setIsEditingNote(false)
   }
 
   function applyBulkResultStatus(nextStatus: TestResultStatus) {
@@ -242,11 +508,68 @@ export function TestRunDetailPage() {
     clearSelectedResults()
   }
 
+  function handleDeleteSelectedResults() {
+    const selectedIds = selectedRemoveResults.map((result) => result.id)
+    if (!selectedIds.length) return
+
+    const confirmed = window.confirm('선택한 케이스를 이 테스트 실행에서 제거할까요?')
+    if (!confirmed) return
+
+    const selectedIdSet = new Set(selectedIds)
+    const firstRemainingResult =
+      results.find((result) => !selectedIdSet.has(result.id)) ?? undefined
+
+    bulkDeleteTestRunResults(selectedIds)
+    setSelectedResultIds((current) => current.filter((id) => !selectedIdSet.has(id)))
+    setRecentlyAddedResultIds((current) => current.filter((id) => !selectedIdSet.has(id)))
+    closeCaseRemoveDrawer()
+
+    if (firstRemainingResult && activeResultId && selectedIdSet.has(activeResultId)) {
+      setActiveResultId(firstRemainingResult.id)
+    }
+  }
+
+  function handleAddSelectedCases() {
+    if (!run) return
+
+    const selectedIds = selectedAddCases.map((testCase) => testCase.id)
+    if (!selectedIds.length) return
+
+    const newResults = selectedAddCases.map((testCase, index) => ({
+      id: `rr-${Date.now()}-${index}`,
+      testRunId: run.id,
+      testCaseId: testCase.id,
+      result: 'untested' as const,
+      executedBy: undefined,
+      executedAt: undefined,
+      note: undefined,
+      triageStatus: 'none' as const,
+      defectIds: [],
+    }))
+
+    bulkCreateTestRunResults(newResults)
+    setRecentlyAddedResultIds(newResults.map((result) => result.id))
+    setDrawerNotice('')
+    closeCasePickerDrawer()
+  }
+
   useEffect(() => {
-    if (!isDrawerOpen) return undefined
+    if (!isAnyOverlayOpen) return undefined
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        if (isAddingCases) {
+          setIsAddingCases(false)
+          setCaseQuery('')
+          setCaseStatusFilter('all')
+          setCasePriorityFilter('all')
+          setSelectedAddCaseIds([])
+          return
+        }
+        if (isRemovingCases) {
+          closeCaseRemoveDrawer()
+          return
+        }
         setActiveResultId('')
         setDrawerNotice('')
       }
@@ -281,7 +604,41 @@ export function TestRunDetailPage() {
       window.removeEventListener('pointerup', handlePointerUp)
       document.body.style.overflow = ''
     }
-  }, [isDrawerOpen, isCompactViewport, maxAllowedDrawerWidth])
+  }, [isAddingCases, isAnyOverlayOpen, isCompactViewport, isRemovingCases, maxAllowedDrawerWidth])
+
+  useEffect(() => {
+    if (!isSelectionDragging) return undefined
+
+    const previousUserSelect = document.body.style.userSelect
+    const previousCursor = document.body.style.cursor
+    document.body.style.userSelect = 'none'
+    document.body.style.cursor = 'default'
+
+    return () => {
+      document.body.style.userSelect = previousUserSelect
+      document.body.style.cursor = previousCursor
+    }
+  }, [isSelectionDragging])
+
+  useEffect(() => {
+    function handleSelectionPointerUp() {
+      if (!selectionDragRef.current.active) return
+      endSelectionDrag()
+    }
+
+    function handleSelectionPointerCancel() {
+      if (!selectionDragRef.current.active) return
+      endSelectionDrag()
+    }
+
+    window.addEventListener('pointerup', handleSelectionPointerUp)
+    window.addEventListener('pointercancel', handleSelectionPointerCancel)
+
+    return () => {
+      window.removeEventListener('pointerup', handleSelectionPointerUp)
+      window.removeEventListener('pointercancel', handleSelectionPointerCancel)
+    }
+  }, [])
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined
@@ -309,6 +666,16 @@ export function TestRunDetailPage() {
     }
   }, [isDrawerOpen])
 
+  useEffect(() => {
+    if (!recentlyAddedResultIds.length) return undefined
+
+    const timeout = window.setTimeout(() => {
+      setRecentlyAddedResultIds([])
+    }, ADD_CASE_HIGHLIGHT_DURATION)
+
+    return () => window.clearTimeout(timeout)
+  }, [recentlyAddedResultIds])
+
   function handleDrawerResizePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (isCompactViewport) return
     resizeStateRef.current = {
@@ -331,9 +698,17 @@ export function TestRunDetailPage() {
         title={run.name}
         description={`담당 ${userName(run.createdBy)} · 시작 ${formatDate(run.startedAt)}`}
         actions={
-          <Button variant="primary" onClick={() => setIsAddingResult(true)}>
-            결과 추가
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              className="inline-flex h-9 items-center justify-center rounded-md border border-slate-200/80 bg-white px-3 text-sm font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.025)] transition hover:border-slate-300 hover:bg-slate-50"
+              to={`/w/${workspace.id}/projects/${project?.id}/test-runs/${run.id}/edit`}
+            >
+              편집
+            </Link>
+            <Button variant="primary" onClick={() => setIsAddingResult(true)}>
+              결과 추가
+            </Button>
+          </div>
         }
       />
       <div className="workspace-panel mb-4 p-5">
@@ -450,42 +825,58 @@ export function TestRunDetailPage() {
           ) : null}
         </div>
       ) : null}
-      {selectedResults.length ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200/70 bg-slate-50/80 px-3 py-2 text-sm text-slate-600">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="blue">{selectedResults.length}개 선택</Badge>
-            <Select
-              className="h-8 w-32"
-              value={bulkResultStatus}
-              onChange={(event) => setBulkResultStatus(event.target.value as TestResultStatus | '')}
-            >
-              <option value="">결과 선택</option>
-              <option value="untested">미실행</option>
-              <option value="passed">통과</option>
-              <option value="failed">실패</option>
-              <option value="blocked">차단</option>
-              <option value="skipped">건너뜀</option>
-            </Select>
+      <div className="workspace-panel overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 px-4 py-3">
+          <div>
+            <p className="text-xs font-semibold uppercase text-slate-400">실행 결과</p>
+            <p className="mt-1 text-sm text-slate-500">
+              목록에서 결과를 확인하고 필요하면 케이스를 추가할 수 있습니다.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              className="h-8 px-2 text-xs font-medium"
-              disabled={!bulkResultStatus}
-              variant="secondary"
-              onClick={() => {
-                if (!bulkResultStatus) return
-                applyBulkResultStatus(bulkResultStatus)
-              }}
-            >
-              적용
+            <Button className="h-8 px-3 text-xs font-medium" variant="secondary" onClick={openCasePickerDrawer}>
+              케이스 추가
             </Button>
-            <Button className="h-8 px-2 text-xs font-medium" variant="ghost" onClick={clearSelectedResults}>
-              선택 해제
+            <Button className="h-8 px-3 text-xs font-medium" variant="secondary" onClick={openCaseRemoveDrawer}>
+              케이스 삭제
             </Button>
           </div>
         </div>
-      ) : null}
-      <div className="workspace-panel overflow-hidden">
+        {selectedResults.length ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2 text-sm text-slate-600">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="blue">{selectedResults.length}개 선택</Badge>
+              <Select
+                className="h-8 w-32"
+                value={bulkResultStatus}
+                onChange={(event) => setBulkResultStatus(event.target.value as TestResultStatus | '')}
+              >
+                <option value="">결과 선택</option>
+                <option value="untested">미실행</option>
+                <option value="passed">통과</option>
+                <option value="failed">실패</option>
+                <option value="blocked">차단</option>
+                <option value="skipped">건너뜀</option>
+              </Select>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className="h-8 px-2 text-xs font-medium"
+                disabled={!bulkResultStatus}
+                variant="secondary"
+                onClick={() => {
+                  if (!bulkResultStatus) return
+                  applyBulkResultStatus(bulkResultStatus)
+                }}
+              >
+                적용
+              </Button>
+              <Button className="h-8 px-2 text-xs font-medium" variant="ghost" onClick={clearSelectedResults}>
+                선택 해제
+              </Button>
+            </div>
+          </div>
+        ) : null}
         <table className="workspace-table">
           <thead>
             <tr>
@@ -502,13 +893,21 @@ export function TestRunDetailPage() {
               const testCase = testCases.find((item) => item.id === result.testCaseId)
               const isSelected = isDrawerOpen && activeResult?.id === result.id
               const isBulkSelected = selectedResultIdSet.has(result.id)
+              const isRecentlyAdded = recentlyAddedResultIds.includes(result.id)
               return (
                 <tr
                   key={result.id}
                   className={`cursor-pointer transition-colors hover:bg-slate-50 ${
-                    isSelected || isBulkSelected ? 'bg-sky-50' : ''
+                    isSelected || isBulkSelected
+                      ? 'bg-sky-50'
+                      : isRecentlyAdded
+                        ? 'bg-emerald-50'
+                        : ''
                   }`}
                   onClick={() => openResultDrawer(result.id)}
+                  onPointerEnter={() =>
+                    extendSelectionDrag('results', result.id, setSelectedResultIds)
+                  }
                 >
                   <td className="w-10 px-2 align-middle">
                     <div className="flex justify-center">
@@ -516,8 +915,20 @@ export function TestRunDetailPage() {
                         checked={isBulkSelected}
                         className="h-3.5 w-3.5 rounded border-slate-300/80 text-slate-500 opacity-80 transition hover:opacity-100"
                         type="checkbox"
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={() => toggleSelectedResultId(result.id)}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0) return
+                          event.preventDefault()
+                          event.stopPropagation()
+                          beginSelectionDrag('results', result.id, isBulkSelected)
+                        }}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          if (selectionDragRef.current.suppressClick) {
+                            selectionDragRef.current.suppressClick = false
+                            return
+                          }
+                          toggleSelectedResultId(result.id)
+                        }}
                       />
                     </div>
                   </td>
@@ -562,6 +973,377 @@ export function TestRunDetailPage() {
         ) : null}
       </div>
 
+      {isAddingCases ? (
+        <div className="fixed inset-0 z-50">
+          <button
+            aria-label="케이스 추가 닫기"
+            className="absolute inset-0 z-0 cursor-default bg-slate-950/30 backdrop-blur-[1px]"
+            type="button"
+            onClick={closeCasePickerDrawer}
+          />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-full justify-end">
+            <aside
+              className="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.18)] sm:rounded-l-xl"
+              style={
+                isCompactViewport
+                  ? { width: '100vw', maxWidth: '100vw' }
+                  : {
+                      width: `${resolvedAddCaseDrawerWidth}px`,
+                      maxWidth: `${resolvedAddCaseDrawerWidth}px`,
+                    }
+              }
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/70 p-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase text-slate-400">케이스 추가</p>
+                  <h2 className="mt-1 truncate text-lg font-semibold text-slate-950">
+                    현재 프로젝트의 테스트 케이스
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    이미 포함된 케이스는 자동 제외됩니다.
+                  </p>
+                </div>
+                <Button
+                  aria-label="케이스 추가 패널 닫기"
+                  className="h-8 w-8 shrink-0 rounded-full border border-transparent p-0 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  variant="ghost"
+                  onClick={closeCasePickerDrawer}
+                >
+                  <X size={14} />
+                </Button>
+              </div>
+
+              <div className="border-b border-slate-200/70 p-4">
+                <div className="space-y-3">
+                  <Input
+                    placeholder="제목 또는 설명 검색"
+                    value={caseQuery}
+                    onChange={(event) => setCaseQuery(event.target.value)}
+                  />
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Select
+                      value={caseStatusFilter}
+                      onChange={(event) =>
+                        setCaseStatusFilter(event.target.value as TestCaseStatus | 'all')
+                      }
+                    >
+                      {caseStatusOptions.map((status) => (
+                        <option key={status} value={status}>
+                          {status === 'all' ? '상태 전체' : toLabel(status)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select
+                      value={casePriorityFilter}
+                      onChange={(event) =>
+                        setCasePriorityFilter(event.target.value as Priority | 'all')
+                      }
+                    >
+                      {casePriorityOptions.map((priority) => (
+                        <option key={priority} value={priority}>
+                          {priority === 'all' ? '우선순위 전체' : toLabel(priority)}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone="blue">{selectedAddCaseCount}개 선택</Badge>
+                    <p className="text-xs text-slate-500">
+                      {addableCaseCount}개 추가 가능
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                {!addableCaseCount ? (
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
+                    추가 가능한 테스트 케이스가 없습니다.
+                  </div>
+                ) : !filteredAddableCases.length ? (
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
+                    조건에 맞는 테스트 케이스가 없습니다.
+                  </div>
+                ) : (
+                  <table className="workspace-table">
+                    <thead>
+                      <tr>
+                        <th className="w-10 px-2">선택</th>
+                        <th>테스트 케이스</th>
+                        <th>상태</th>
+                        <th>우선순위</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredAddableCases.map((testCase) => {
+                        const isSelected = selectedAddCaseIdSet.has(testCase.id)
+                        return (
+                          <tr
+                            key={testCase.id}
+                            className={`cursor-pointer transition-colors hover:bg-slate-50 ${
+                              isSelected ? 'bg-sky-50' : ''
+                            }`}
+                            onClick={() => toggleAddCaseSelection(testCase.id)}
+                            onPointerEnter={() =>
+                              extendSelectionDrag(
+                                'add-cases',
+                                testCase.id,
+                                setSelectedAddCaseIds,
+                              )
+                            }
+                          >
+                            <td className="w-10 px-2 align-middle">
+                              <div className="flex justify-center">
+                                <input
+                                  checked={isSelected}
+                                  className="h-3.5 w-3.5 rounded border-slate-300/80 text-slate-500 opacity-80 transition hover:opacity-100"
+                                  type="checkbox"
+                                  onPointerDown={(event) => {
+                                    if (event.button !== 0) return
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                    beginSelectionDrag('add-cases', testCase.id, isSelected)
+                                  }}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    if (selectionDragRef.current.suppressClick) {
+                                      selectionDragRef.current.suppressClick = false
+                                      return
+                                    }
+                                    toggleAddCaseSelection(testCase.id)
+                                  }}
+                                />
+                              </div>
+                            </td>
+                            <td className="font-medium text-slate-950">{testCase.title}</td>
+                            <td>
+                              <Badge tone={statusTone(testCase.status)}>{toLabel(testCase.status)}</Badge>
+                            </td>
+                            <td>
+                              <Badge tone={priorityTone(testCase.priority)}>
+                                {toLabel(testCase.priority)}
+                              </Badge>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 border-t border-slate-200/70 p-4">
+                <p className="text-xs text-slate-500">
+                  ESC 또는 바깥 영역 클릭으로 닫을 수 있습니다.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button className="h-8 px-2 text-xs font-medium" variant="ghost" onClick={closeCasePickerDrawer}>
+                    취소
+                  </Button>
+                  <Button
+                    className="h-8 px-3 text-xs font-medium"
+                    disabled={!selectedAddCaseCount}
+                    variant="primary"
+                    onClick={handleAddSelectedCases}
+                  >
+                    선택한 케이스 추가
+                  </Button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      ) : null}
+
+      {isRemovingCases ? (
+        <div className="fixed inset-0 z-50">
+          <button
+            aria-label="케이스 삭제 닫기"
+            className="absolute inset-0 z-0 cursor-default bg-slate-950/30 backdrop-blur-[1px]"
+            type="button"
+            onClick={closeCaseRemoveDrawer}
+          />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-full justify-end">
+            <aside
+              className="pointer-events-auto relative flex h-full w-full flex-col overflow-hidden border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.18)] sm:rounded-l-xl"
+              style={
+                isCompactViewport
+                  ? { width: '100vw', maxWidth: '100vw' }
+                  : {
+                      width: `${resolvedAddCaseDrawerWidth}px`,
+                      maxWidth: `${resolvedAddCaseDrawerWidth}px`,
+                    }
+              }
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/70 p-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase text-slate-400">케이스 삭제</p>
+                  <h2 className="mt-1 truncate text-lg font-semibold text-slate-950">
+                    현재 실행에 포함된 테스트 케이스
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    선택한 케이스를 실행에서 제거합니다.
+                  </p>
+                </div>
+                <Button
+                  aria-label="케이스 삭제 패널 닫기"
+                  className="h-8 w-8 shrink-0 rounded-full border border-transparent p-0 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  variant="ghost"
+                  onClick={closeCaseRemoveDrawer}
+                >
+                  <X size={14} />
+                </Button>
+              </div>
+
+              <div className="border-b border-slate-200/70 p-4">
+                <div className="space-y-3">
+                  <Input
+                    placeholder="제목 또는 설명 검색"
+                    value={removeCaseQuery}
+                    onChange={(event) => setRemoveCaseQuery(event.target.value)}
+                  />
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Select
+                      value={removeCaseStatusFilter}
+                      onChange={(event) =>
+                        setRemoveCaseStatusFilter(event.target.value as TestCaseStatus | 'all')
+                      }
+                    >
+                      {caseStatusOptions.map((status) => (
+                        <option key={status} value={status}>
+                          {status === 'all' ? '상태 전체' : toLabel(status)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Select
+                      value={removeCasePriorityFilter}
+                      onChange={(event) =>
+                        setRemoveCasePriorityFilter(event.target.value as Priority | 'all')
+                      }
+                    >
+                      {casePriorityOptions.map((priority) => (
+                        <option key={priority} value={priority}>
+                          {priority === 'all' ? '우선순위 전체' : toLabel(priority)}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone="blue">{selectedRemoveResults.length}개 선택</Badge>
+                    <p className="text-xs text-slate-500">{results.length}개 삭제 가능</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4">
+                {!results.length ? (
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
+                    삭제할 실행 결과가 없습니다.
+                  </div>
+                ) : !filteredRemovableResults.length ? (
+                  <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
+                    조건에 맞는 실행 결과가 없습니다.
+                  </div>
+                ) : (
+                  <table className="workspace-table">
+                    <thead>
+                      <tr>
+                        <th className="w-10 px-2">선택</th>
+                        <th>테스트 케이스</th>
+                        <th>실행 결과</th>
+                        <th>우선순위</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRemovableResults.map((result) => {
+                        const testCase = testCases.find((item) => item.id === result.testCaseId)
+                        const isSelected = selectedRemoveResultIdSet.has(result.id)
+                        return (
+                          <tr
+                            key={result.id}
+                            className={`cursor-pointer transition-colors hover:bg-slate-50 ${
+                              isSelected ? 'bg-rose-50' : ''
+                            }`}
+                            onClick={() => toggleRemoveResultSelection(result.id)}
+                            onPointerEnter={() =>
+                              extendSelectionDrag(
+                                'remove-results',
+                                result.id,
+                                setSelectedRemoveResultIds,
+                              )
+                            }
+                          >
+                            <td className="w-10 px-2 align-middle">
+                              <div className="flex justify-center">
+                                <input
+                                  checked={isSelected}
+                                  className="h-3.5 w-3.5 rounded border-slate-300/80 text-slate-500 opacity-80 transition hover:opacity-100"
+                                  type="checkbox"
+                                  onPointerDown={(event) => {
+                                    if (event.button !== 0) return
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                    beginSelectionDrag('remove-results', result.id, isSelected)
+                                  }}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    if (selectionDragRef.current.suppressClick) {
+                                      selectionDragRef.current.suppressClick = false
+                                      return
+                                    }
+                                    toggleRemoveResultSelection(result.id)
+                                  }}
+                                />
+                              </div>
+                            </td>
+                            <td className="font-medium text-slate-950">
+                              {testCase?.title ?? '삭제된 테스트 케이스'}
+                            </td>
+                            <td>
+                              <Badge tone={resultTone(result.result)}>{toLabel(result.result)}</Badge>
+                            </td>
+                            <td>
+                              {testCase ? (
+                                <Badge tone={priorityTone(testCase.priority)}>
+                                  {toLabel(testCase.priority)}
+                                </Badge>
+                              ) : (
+                                <span className="text-sm text-slate-500">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 border-t border-slate-200/70 p-4">
+                <p className="text-xs text-slate-500">
+                  ESC 또는 바깥 영역 클릭으로 닫을 수 있습니다.
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button className="h-8 px-2 text-xs font-medium" variant="ghost" onClick={closeCaseRemoveDrawer}>
+                    취소
+                  </Button>
+                  <Button
+                    className="h-8 px-3 text-xs font-medium"
+                    disabled={!selectedRemoveResults.length}
+                    variant="primary"
+                    onClick={handleDeleteSelectedResults}
+                  >
+                    선택한 케이스 삭제
+                  </Button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      ) : null}
+
       {isDrawerOpen ? (
         <div className="fixed inset-0 z-40">
           <button
@@ -602,6 +1384,7 @@ export function TestRunDetailPage() {
                       variant="ghost"
                       onClick={() => {
                         if (!previousResult) return
+                        setIsEditingNote(false)
                         setActiveResultId(previousResult.id)
                         setDrawerNotice('')
                       }}
@@ -618,6 +1401,7 @@ export function TestRunDetailPage() {
                       variant="ghost"
                       onClick={() => {
                         if (!nextResult) return
+                        setIsEditingNote(false)
                         setActiveResultId(nextResult.id)
                         setDrawerNotice('')
                       }}
@@ -744,10 +1528,38 @@ export function TestRunDetailPage() {
                     </div>
 
                     <div>
-                      <h4 className="text-sm font-semibold text-slate-800">메모</h4>
-                      <p className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-600">
-                        {activeResult.note ?? '메모가 없습니다.'}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-semibold text-slate-800">메모</h4>
+                        <Button
+                          className="h-7 px-2 text-xs font-medium"
+                          variant="ghost"
+                          onClick={startNoteEdit}
+                        >
+                          메모 수정
+                        </Button>
+                      </div>
+                      {isEditingNote ? (
+                        <div className="mt-2 space-y-2">
+                          <Textarea
+                            className="min-h-24"
+                            placeholder="메모를 입력하세요."
+                            value={noteDraft}
+                            onChange={(event) => setNoteDraft(event.target.value)}
+                          />
+                          <div className="flex items-center justify-end gap-2">
+                            <Button className="h-8 px-2 text-xs font-medium" variant="ghost" onClick={cancelNoteEdit}>
+                              취소
+                            </Button>
+                            <Button className="h-8 px-2 text-xs font-medium" variant="primary" onClick={saveNoteEdit}>
+                              저장
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-600">
+                          {activeResult.note ?? '메모가 없습니다.'}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

@@ -26,7 +26,12 @@ type DataState = {
   createWorkspace: (workspace: Workspace) => void
   createProject: (project: Project) => void
   createTestRun: (testRun: TestRun) => void
+  updateTestRun: (runId: string, updater: (testRun: TestRun) => TestRun) => void
+  deleteTestRun: (runId: string) => void
   createTestRunResult: (result: TestRunResult) => void
+  bulkCreateTestRunResults: (results: TestRunResult[]) => void
+  deleteTestRunResult: (resultId: string) => void
+  bulkDeleteTestRunResults: (resultIds: string[]) => void
   updateTestRunResult: (
     resultId: string,
     updater: (result: TestRunResult) => TestRunResult,
@@ -64,8 +69,37 @@ export const useDataStore = create<DataState>()(
         set((state) => ({ projects: [...state.projects, project] })),
       createTestRun: (testRun) =>
         set((state) => ({ testRuns: [...state.testRuns, testRun] })),
+      updateTestRun: (runId, updater) =>
+        set((state) => ({
+          testRuns: state.testRuns.map((testRun) =>
+            testRun.id === runId ? updater(testRun) : testRun,
+          ),
+        })),
+      deleteTestRun: (runId) =>
+        set((state) => ({
+          testRuns: state.testRuns.filter((testRun) => testRun.id !== runId),
+          testRunResults: state.testRunResults.filter(
+            (result) => result.testRunId !== runId,
+          ),
+        })),
       createTestRunResult: (result) =>
         set((state) => ({ testRunResults: [...state.testRunResults, result] })),
+      bulkCreateTestRunResults: (results) =>
+        set((state) => ({ testRunResults: [...state.testRunResults, ...results] })),
+      deleteTestRunResult: (resultId) =>
+        set((state) => ({
+          testRunResults: state.testRunResults.filter((result) => result.id !== resultId),
+        })),
+      bulkDeleteTestRunResults: (resultIds) =>
+        set((state) => {
+          const selectedIds = new Set(resultIds)
+
+          return {
+            testRunResults: state.testRunResults.filter(
+              (result) => !selectedIds.has(result.id),
+            ),
+          }
+        }),
       updateTestRunResult: (resultId, updater) =>
         set((state) => ({
           testRunResults: state.testRunResults.map((result) =>

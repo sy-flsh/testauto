@@ -119,11 +119,16 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 - 실행 대상 테스트 케이스 복수 선택
 - 선택된 테스트 케이스별 `untested` 실행 결과 초안 생성
 - 저장 후 Test Run Detail로 이동
+- Test Run Detail에서 추가 가능한 테스트 케이스를 선택해 실행에 추가
 - Test Run Detail에서 테스트 케이스명, 행, 결과 Badge 클릭 시 overlay runner drawer 열기
 - drawer에서 결과 상태 변경, 다음 테스트 케이스 자동 이동, 마지막 케이스 안내
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경
+- Test Run Detail의 결과/추가/삭제 목록에서 체크박스를 드래그해 여러 케이스를 선택
+- Test Run Detail의 편집 버튼으로 별도 Test Run 편집 페이지에 이동해 테스트 실행명, 설명/메모, 상태를 편집하고 삭제
+- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거
 - drawer 왼쪽 경계 드래그로 폭 조절
 - drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 이동
+- drawer에서 메모를 수정하고 즉시 저장
 
 ### Defects
 
