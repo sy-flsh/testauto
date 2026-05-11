@@ -31,6 +31,10 @@ type DataState = {
     resultId: string,
     updater: (result: TestRunResult) => TestRunResult,
   ) => void
+  bulkUpdateTestRunResults: (
+    resultIds: string[],
+    updater: (result: TestRunResult) => TestRunResult,
+  ) => void
   createDefect: (defect: Defect) => void
   updateDefect: (defectId: string, updater: (defect: Defect) => Defect) => void
 }
@@ -68,6 +72,16 @@ export const useDataStore = create<DataState>()(
             result.id === resultId ? updater(result) : result,
           ),
         })),
+      bulkUpdateTestRunResults: (resultIds, updater) =>
+        set((state) => {
+          const selectedIds = new Set(resultIds)
+
+          return {
+            testRunResults: state.testRunResults.map((result) =>
+              selectedIds.has(result.id) ? updater(result) : result,
+            ),
+          }
+        }),
       createDefect: (defect) =>
         set((state) => ({ defects: [...state.defects, defect] })),
       updateDefect: (defectId, updater) =>

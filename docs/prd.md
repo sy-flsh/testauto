@@ -110,9 +110,10 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 실행별 결과 요약 표시
 - 테스트 실행 상세 조회
 - 테스트 실행 결과 추가
-- Test Run Detail에서 연결된 Test Case 미리보기 표시
-- Test Case 제목 클릭 시 Test Case Detail 이동
-- 결과 상태 선택: 통과, 실패, 차단, 미실행
+- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
+- overlay runner drawer의 왼쪽 경계는 드래그로 크기 조절할 수 있다.
+- 결과 상태는 목록에서는 Badge로만 표시하고 변경은 drawer 안에서만 수행한다.
+- drawer에서 결과 상태를 변경할 수 있다.
 - 실행자, 실행일, 메모 표시
 - 실행 결과 변경 사항 localStorage 저장
 
@@ -981,8 +982,8 @@ fallback 처리:
 - 초기 결과 상태는 `untested`로 설정
 - Test Run 생성 후 Test Run Detail 페이지로 이동
 - Test Run Detail에서 선택된 테스트 케이스와 실행 결과 연결 표시
-- Test Case 제목 클릭 시 Test Case Detail 페이지로 이동
-- Test Run Detail에서 사전조건, 테스트 절차, 기대 결과를 확인할 수 있는 미리보기 패널
+- drawer 하단에 테스트 케이스 상세보기 보조 버튼 제공
+- drawer에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있는 실행 패널
 
 향후 확장 범위:
 
@@ -1020,6 +1021,7 @@ fallback 처리:
 - 사용자는 테스트 케이스를 복수 선택할 수 있어야 한다.
 - 사용자는 선택된 테스트 케이스를 해제할 수 있어야 한다.
 - 사용자는 전체 선택/해제를 사용할 수 있어야 한다.
+- 사용자는 Test Run Detail에서 일부 실행 결과를 선택해 결과 상태를 일괄 변경할 수 있어야 한다.
 - 테스트 케이스 목록에는 제목, 상태, 우선순위, 태그가 표시되어야 한다.
 - 테스트 케이스가 없는 프로젝트에서는 선택 영역에 빈 상태 안내를 표시해야 한다.
 - Test Run 저장 시 선택된 테스트 케이스별 TestRunResult가 생성되어야 한다.
@@ -1027,8 +1029,13 @@ fallback 처리:
 - 생성된 TestRunResult는 `testRunId`와 `testCaseId`를 가져야 한다.
 - Test Run 생성 후 사용자는 해당 Test Run Detail 페이지로 이동해야 한다.
 - Test Run Detail에서는 선택된 테스트 케이스와 실행 결과가 연결되어 보여야 한다.
-- Test Case 제목 클릭 시 Test Case Detail 페이지로 이동해야 한다.
-- Test Run Detail에서 테스트 케이스 사전조건, 테스트 절차, 기대 결과를 확인할 수 있어야 한다.
+- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열려야 한다.
+- Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있어야 한다.
+- 결과 상태 변경은 drawer 내부와 작은 bulk action bar에서 수행하고, 목록은 Badge 표시 중심으로 유지해야 한다.
+- drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동해야 한다.
+- 마지막 테스트 케이스에서 결과를 변경하면 완료 안내를 유지해야 한다.
+- drawer 하단에는 테스트 케이스 상세보기 보조 버튼이 있어야 한다.
+- drawer에서 테스트 케이스 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있어야 한다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작은 변경되지 않아야 한다.
 
 데이터 요구사항:
@@ -1057,7 +1064,8 @@ fallback 처리:
 - 선택된 테스트 케이스 수를 표시한다.
 - 선택하지 않고 저장하려는 경우 안내 문구를 표시한다.
 - 저장 완료 후 Test Run Detail로 이동한다.
-- Test Run Detail은 실행 결과 테이블과 테스트 케이스 미리보기 패널 구조를 유지한다.
+- Test Run Detail은 실행 결과 테이블과 overlay runner drawer 구조를 유지한다.
+- Test Run Detail에서 여러 결과를 선택하면 작은 bulk action bar가 나타나고 결과 상태를 일괄 변경할 수 있어야 한다.
 
 완료 기준:
 
@@ -1066,8 +1074,13 @@ fallback 처리:
 - 생성된 TestRunResult의 초기 결과 상태가 `untested`다.
 - Test Run 생성 후 해당 Test Run Detail로 이동한다.
 - Test Run Detail에서 선택된 테스트 케이스와 실행 결과가 연결되어 보인다.
-- Test Case 제목 클릭 시 Test Case Detail로 이동한다.
-- Test Run Detail에서 사전조건, 테스트 절차, 기대 결과를 확인할 수 있다.
+- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
+- Test Run Detail에서 여러 결과를 선택해 상태를 일괄 변경할 수 있다.
+- bulk 일괄 변경은 테이블 레이아웃을 크게 밀어내지 않는 작은 액션 바로 제공된다.
+- drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
+- 마지막 테스트 케이스에서는 완료 안내를 표시한다.
+- drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
+- Test Run Detail에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작이 유지된다.
 - 새로고침 후 localStorage 기반 TestRun/TestRunResult 데이터가 유지된다.
 
@@ -1078,8 +1091,13 @@ fallback 처리:
 - 테스트 케이스를 여러 개 선택하고 저장하면 선택 수만큼 TestRunResult가 생성된다.
 - 생성 후 Test Run Detail로 이동한다.
 - Test Run Detail에 선택된 테스트 케이스들이 `untested` 상태로 표시된다.
-- Test Case 제목 클릭 시 Test Case Detail로 이동한다.
-- 미리보기 패널에서 사전조건, 테스트 절차, 기대 결과를 확인한다.
+- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
+- Test Run Detail에서 여러 결과를 선택하면 작은 bulk action bar가 표시된다.
+- bulk action bar에서 결과 상태를 일괄 변경할 수 있다.
+- drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
+- 마지막 테스트 케이스에서는 완료 안내를 표시한다.
+- drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
+- drawer에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있다.
 - 테스트 케이스를 선택하지 않고 저장하려 하면 안내 문구가 표시된다.
 - 테스트 케이스가 없는 프로젝트에서는 빈 상태 안내가 표시된다.
 - 기존 Test Case 생성/수정/삭제, Search, Dashboard, Command Center, AI Generator가 기존처럼 동작한다.
