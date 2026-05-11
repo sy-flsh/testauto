@@ -1,5 +1,10 @@
 import { create } from 'zustand'
-import { loadStoredTestCases, saveStoredTestCases } from './storage'
+import {
+  loadStoredBackupTestCases,
+  loadStoredTestCases,
+  saveStoredBackupTestCases,
+  saveStoredTestCases,
+} from './storage'
 import type { TestCase } from './types'
 import {
   createTestCase as apiCreateTestCase,
@@ -24,6 +29,10 @@ type TestCaseStore = {
     updater: (testCase: TestCase) => TestCase,
   ) => Promise<TestCase[]>
   deleteTestCase: (testCaseId: string) => Promise<boolean>
+  migrateLocalTestCases: (testCases: TestCase[]) => Promise<{
+    migrated: TestCase[]
+    failed: Array<{ testCase: TestCase; reason: string }>
+  }>
   clearMessage: () => void
 }
 
@@ -83,6 +92,12 @@ async function deleteTestCaseWithFallback(testCaseId: string) {
   } catch {
     return { fallbackUsed: true }
   }
+}
+
+function saveBackupSnapshot(items: TestCase[]) {
+  const nextItems = sortTestCases(items)
+  saveStoredBackupTestCases(nextItems)
+  return nextItems
 }
 
 export const useTestCaseStore = create<TestCaseStore>((set, get) => ({
@@ -237,5 +252,50 @@ export const useTestCaseStore = create<TestCaseStore>((set, get) => ({
       messageTone: result.fallbackUsed ? 'warning' : null,
     }))
     return true
+  },
+  migrateLocalTestCases: async (testCases) => {
+    const migrated: TestCase[] = []
+    const failed: Array<{ testCase: TestCase; reason: string }> = []
+
+    for (const testCase of testCases) {
+      try {
+        const created = await apiCreateTestCase(testCase.projectId, testCase)
+        migrated.push(created)
+
+        set((state) => {
+          const remaining = state.testCases.filter((item) => item.id !== testCase.id)
+          const nextActive = saveSnapshot(mergeById(remaining, [created]))
+          saveBackupSnapshot(mergeById(loadStoredBackupTestCases(), [testCase]))
+
+          return {
+            testCases: nextActive,
+            message: null,
+            messageTone: null,
+          }
+        })
+      } catch (error) {
+        failed.push({
+          testCase,
+          reason: error instanceof Error ? error.message : '백엔드 저장에 실패했습니다.',
+        })
+      }
+    }
+
+    if (migrated.length) {
+      set((state) => ({
+        testCases: state.testCases,
+        message: failed.length
+          ? `로컬 케이스 ${migrated.length}개를 DB로 이관했고 ${failed.length}개는 실패했습니다.`
+          : `로컬 케이스 ${migrated.length}개를 DB로 이관했습니다.`,
+        messageTone: failed.length ? 'warning' : null,
+      }))
+    } else if (failed.length) {
+      set({
+        message: '로컬 케이스 이관에 실패했습니다.',
+        messageTone: 'error',
+      })
+    }
+
+    return { migrated, failed }
   },
 }))

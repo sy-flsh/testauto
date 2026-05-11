@@ -90,6 +90,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 제목, 상태, 우선순위, 태그, 테스트 절차 유효성 검증
 - 사전 조건, 테스트 절차, 기대 결과 관리
 - 테스트 케이스 변경 사항은 백엔드 API 우선 저장, localStorage backup 유지
+- Test Cases 목록에서 localStorage 백업 데이터를 DB로 동기화할 수 있다
 - CSV 가져오기를 통한 테스트 케이스 일괄 등록
 - CSV 영어/한국어 컬럼 매핑, 필수값 검증, 미리보기, 정상 행 선택 저장
 - AI 테스트 케이스 초안 생성 화면
@@ -1513,6 +1514,7 @@ Status: Partially Completed
 - Search / Dashboard / Command Center가 API 기반 Test Case 변경을 반영한다.
 - README에 프론트엔드와 백엔드를 함께 실행하는 방법이 문서화된다.
 - 개발 환경에서 프론트엔드 origin이 백엔드 CORS 허용 목록에 포함된다.
+- Test Cases 목록에서 localStorage 백업 데이터를 DB로 동기화할 수 있다.
 
 리스크:
 

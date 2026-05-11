@@ -2,6 +2,7 @@ import { testCases as mockTestCases } from '../../data/mockData'
 import type { TestCase } from './types'
 
 const STORAGE_KEY = 'testops-mvp:test-cases:v1'
+const BACKUP_STORAGE_KEY = 'testops-mvp:test-cases:backup:v1'
 
 type StoredTestCases = {
   version: 1
@@ -55,6 +56,11 @@ function createStoredTestCases(items: TestCase[]): StoredTestCases {
   }
 }
 
+function saveTestCaseStorage(key: string, items: TestCase[]) {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(key, JSON.stringify(createStoredTestCases(items)))
+}
+
 function fallbackTestCases() {
   saveStoredTestCases(mockTestCases)
   return mockTestCases
@@ -82,9 +88,30 @@ export function loadStoredTestCases(): TestCase[] {
 }
 
 export function saveStoredTestCases(items: TestCase[]) {
-  if (typeof window === 'undefined') return
-  window.localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(createStoredTestCases(items)),
-  )
+  saveTestCaseStorage(STORAGE_KEY, items)
+}
+
+export function loadStoredBackupTestCases(): TestCase[] {
+  if (typeof window === 'undefined') return []
+
+  const raw = window.localStorage.getItem(BACKUP_STORAGE_KEY)
+  if (!raw) return []
+
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredTestCases>
+    if (
+      parsed.version !== 1 ||
+      !Array.isArray(parsed.items) ||
+      !parsed.items.every(isValidTestCase)
+    ) {
+      return []
+    }
+    return parsed.items
+  } catch {
+    return []
+  }
+}
+
+export function saveStoredBackupTestCases(items: TestCase[]) {
+  saveTestCaseStorage(BACKUP_STORAGE_KEY, items)
 }

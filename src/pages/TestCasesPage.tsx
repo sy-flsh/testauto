@@ -21,6 +21,7 @@ import { TestCaseBulkEditPanel } from '../features/test-cases/components/TestCas
 import { TestCaseQuickEditPanel } from '../features/test-cases/components/TestCaseQuickEditPanel'
 import { TestCaseCsvImportPanel } from '../features/test-cases/import/TestCaseCsvImportPanel'
 import { useTestCaseStore } from '../features/test-cases/store'
+import { listProjectTestCases } from '../features/test-cases/api/testCases.api'
 import {
   createTestCaseId,
   normalizeTagList,
@@ -28,15 +29,24 @@ import {
 } from '../features/test-cases/utils'
 import type { TestCaseStatus } from '../features/test-cases/types'
 import type { Priority } from '../types/common'
+import type { TestCase } from '../features/test-cases/types'
 
 const QUICK_EDIT_WIDTH_KEY = 'testops-mvp:test-cases:quick-edit-width:v1'
 const IDLE_DEFAULT_QUICK_EDIT_WIDTH = 460
 const IDLE_MIN_QUICK_EDIT_WIDTH = 420
 const ACTIVE_MIN_QUICK_EDIT_WIDTH = 520
 const MAX_QUICK_EDIT_WIDTH = 760
-
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
+}
+
+function normalizeMigrationKey(projectId: string, title: string) {
+  return `${projectId}::${title.trim().toLowerCase()}`
+}
+
+type MigrationRow = {
+  testCase: TestCase
+  isAlreadyInDb: boolean
 }
 
 export function TestCasesPage() {
@@ -55,6 +65,9 @@ export function TestCasesPage() {
   const createTestCases = useTestCaseStore((state) => state.createTestCases)
   const updateTestCase = useTestCaseStore((state) => state.updateTestCase)
   const bulkUpdateTestCases = useTestCaseStore((state) => state.bulkUpdateTestCases)
+  const migrateLocalTestCases = useTestCaseStore(
+    (state) => state.migrateLocalTestCases,
+  )
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [priority, setPriority] = useState('all')
@@ -69,6 +82,15 @@ export function TestCasesPage() {
   })
   const [isCreatingManually, setIsCreatingManually] = useState(false)
   const [isImportingCsv, setIsImportingCsv] = useState(false)
+  const [isSyncingLocalCases, setIsSyncingLocalCases] = useState(false)
+  const [projectApiCases, setProjectApiCases] = useState<TestCase[]>([])
+  const [syncQuery, setSyncQuery] = useState('')
+  const [syncStatusFilter, setSyncStatusFilter] = useState<'all' | 'local' | 'db'>(
+    'all',
+  )
+  const [selectedSyncIds, setSelectedSyncIds] = useState<string[]>([])
+  const [isSyncPanelOpen, setIsSyncPanelOpen] = useState(false)
+  const [syncError, setSyncError] = useState('')
   const isCreating = isCreatingManually || searchParams.get('create') === 'case'
   const quickEditTestCase = useMemo(
     () => testCases.find((item) => item.id === quickEditCaseId && item.projectId === project?.id),
@@ -103,10 +125,104 @@ export function TestCasesPage() {
       }),
     [priority, project?.id, query, status, testCases],
   )
+  const migrationRows = useMemo<MigrationRow[]>(() => {
+    if (!project) return []
+    const apiKeys = new Set(
+      projectApiCases.map((item) =>
+        normalizeMigrationKey(item.projectId, item.title),
+      ),
+    )
+
+    return testCases
+      .filter((item) => item.projectId === project.id)
+      .map((testCase) => ({
+        testCase,
+        isAlreadyInDb: apiKeys.has(
+          normalizeMigrationKey(testCase.projectId, testCase.title),
+        ),
+      }))
+      .filter((row) => {
+        const matchesQuery = row.testCase.title
+          .toLowerCase()
+          .includes(syncQuery.toLowerCase())
+        const matchesStatus =
+          syncStatusFilter === 'all' ||
+          (syncStatusFilter === 'local' && !row.isAlreadyInDb) ||
+          (syncStatusFilter === 'db' && row.isAlreadyInDb)
+        return matchesQuery && matchesStatus
+      })
+  }, [project, projectApiCases, syncQuery, syncStatusFilter, testCases])
+  const localMigrationRows = useMemo(
+    () => migrationRows.filter((row) => !row.isAlreadyInDb),
+    [migrationRows],
+  )
+  const dbOnlyMigrationRows = useMemo(
+    () => migrationRows.filter((row) => row.isAlreadyInDb),
+    [migrationRows],
+  )
+  const selectedMigrationRows = useMemo(
+    () =>
+      localMigrationRows.filter((row) => selectedSyncIds.includes(row.testCase.id)),
+    [localMigrationRows, selectedSyncIds],
+  )
 
   useEffect(() => {
     window.localStorage.setItem(QUICK_EDIT_WIDTH_KEY, String(quickEditWidth))
   }, [quickEditWidth])
+
+  useEffect(() => {
+    if (!isSyncPanelOpen || !project) return
+
+    let cancelled = false
+
+    void listProjectTestCases(project.id)
+      .then((cases) => {
+        if (cancelled) return
+        setProjectApiCases(cases)
+        setSelectedSyncIds(
+          testCases
+            .filter((item) => item.projectId === project.id)
+            .filter(
+              (item) =>
+                !cases.some(
+                  (apiCase) =>
+                    normalizeMigrationKey(apiCase.projectId, apiCase.title) ===
+                    normalizeMigrationKey(item.projectId, item.title),
+                ),
+            )
+            .map((item) => item.id),
+        )
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setSyncError(
+          error instanceof Error
+            ? error.message
+            : '로컬 케이스 목록을 불러오지 못했습니다.',
+        )
+      })
+      .finally(() => {
+        if (cancelled) return
+        setIsSyncingLocalCases(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isSyncPanelOpen, project, testCases])
+
+  useEffect(() => {
+    if (!isSyncPanelOpen) return
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsSyncPanelOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [isSyncPanelOpen])
 
   useEffect(() => {
     if (!splitContainerRef.current) return
@@ -189,6 +305,28 @@ export function TestCasesPage() {
     setSelectedTestCaseIds([])
   }
 
+  function toggleSelectedMigrationId(testCaseId: string) {
+    setSelectedSyncIds((current) =>
+      current.includes(testCaseId)
+        ? current.filter((id) => id !== testCaseId)
+        : [...current, testCaseId],
+    )
+  }
+
+  function clearSyncSelection() {
+    setSelectedSyncIds([])
+  }
+
+  async function handleSyncSelectedCases() {
+    if (!selectedMigrationRows.length) return
+
+    await migrateLocalTestCases(selectedMigrationRows.map((row) => row.testCase))
+    setIsSyncPanelOpen(false)
+    clearSyncSelection()
+    setSyncQuery('')
+    setSyncStatusFilter('all')
+  }
+
   return (
     <section>
       <PageHeader
@@ -196,6 +334,19 @@ export function TestCasesPage() {
         description="사전조건, 절차, 기대결과, 우선순위를 관리합니다."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setIsSyncPanelOpen(true)
+                setIsSyncingLocalCases(true)
+                setSyncError('')
+                setProjectApiCases([])
+                setSyncQuery('')
+                setSyncStatusFilter('all')
+              }}
+            >
+              로컬 케이스 동기화
+            </Button>
             <Button
               variant="secondary"
               onClick={() => {
@@ -295,6 +446,203 @@ export function TestCasesPage() {
       {isLoadingTestCases ? (
         <div className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-700 shadow-[0_1px_1px_rgba(15,23,42,0.025)]">
           백엔드에서 테스트 케이스를 불러오는 중입니다.
+        </div>
+      ) : null}
+      {isSyncPanelOpen ? (
+        <div
+          aria-modal="true"
+          className="fixed inset-0 z-40 bg-slate-950/25"
+          role="dialog"
+          onMouseDown={() => setIsSyncPanelOpen(false)}
+        >
+          <div
+            className="ml-auto flex h-full w-full max-w-[560px] flex-col border-l border-slate-200 bg-white shadow-[0_20px_60px_rgba(15,23,42,0.18)]"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  로컬 백업 확인
+                </p>
+                <h2 className="mt-1 text-lg font-semibold text-slate-950">
+                  로컬 케이스 동기화
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  브라우저 localStorage에만 남아 있는 테스트 케이스를 선택해서 DB로
+                  이관합니다.
+                </p>
+              </div>
+              <Button
+                aria-label="패널 닫기"
+                className="shrink-0"
+                variant="ghost"
+                onClick={() => setIsSyncPanelOpen(false)}
+              >
+                닫기
+              </Button>
+            </div>
+
+            <div className="flex-1 overflow-auto px-5 py-4">
+              {syncError ? (
+                <div className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {syncError}
+                </div>
+              ) : null}
+
+              {isSyncingLocalCases ? (
+                <div className="mb-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-700">
+                  로컬 케이스와 DB 목록을 비교하는 중입니다.
+                </div>
+              ) : null}
+
+              <div className="mb-4 flex flex-col gap-2 rounded-lg border border-slate-200/70 bg-slate-50/80 p-3 md:flex-row">
+                <Input
+                  placeholder="제목 검색"
+                  value={syncQuery}
+                  onChange={(event) => setSyncQuery(event.target.value)}
+                />
+                <Select
+                  value={syncStatusFilter}
+                  onChange={(event) =>
+                    setSyncStatusFilter(event.target.value as 'all' | 'local' | 'db')
+                  }
+                >
+                  <option value="all">전체</option>
+                  <option value="local">동기화 가능</option>
+                  <option value="db">이미 DB에 있음</option>
+                </Select>
+              </div>
+
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+                <p>
+                  동기화 가능{' '}
+                  <span className="font-semibold text-slate-900">
+                    {localMigrationRows.length}개
+                  </span>
+                  {dbOnlyMigrationRows.length ? (
+                    <>
+                      {' '}
+                      · 이미 DB에 있음{' '}
+                      <span className="font-semibold text-slate-900">
+                        {dbOnlyMigrationRows.length}개
+                      </span>
+                    </>
+                  ) : null}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      setSelectedSyncIds(localMigrationRows.map((row) => row.testCase.id))
+                    }
+                    type="button"
+                  >
+                    동기화 가능 전체 선택
+                  </Button>
+                  <Button variant="secondary" onClick={clearSyncSelection} type="button">
+                    선택 해제
+                  </Button>
+                </div>
+              </div>
+
+              {migrationRows.length ? (
+                <div className="overflow-hidden rounded-lg border border-slate-200/70">
+                  <table className="workspace-table">
+                    <thead>
+                      <tr>
+                        <th>선택</th>
+                        <th>제목</th>
+                        <th>상태</th>
+                        <th>우선순위</th>
+                        <th>DB 상태</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {migrationRows.map((row) => {
+                        const isSelected = selectedSyncIds.includes(row.testCase.id)
+                        return (
+                          <tr
+                            key={row.testCase.id}
+                            className={
+                              isSelected
+                                ? 'bg-sky-50 ring-1 ring-inset ring-sky-200'
+                                : undefined
+                            }
+                          >
+                            <td className="w-10 px-2 text-center align-middle">
+                              {row.isAlreadyInDb ? (
+                                <input
+                                  checked={false}
+                                  className="h-3.5 w-3.5 rounded border-slate-300/80 text-slate-500 opacity-50"
+                                  disabled
+                                  type="checkbox"
+                                />
+                              ) : (
+                                <input
+                                  checked={isSelected}
+                                  className="h-3.5 w-3.5 rounded border-slate-300/80 text-slate-500"
+                                  type="checkbox"
+                                  onChange={() => toggleSelectedMigrationId(row.testCase.id)}
+                                />
+                              )}
+                            </td>
+                            <td className="font-medium text-slate-950">
+                              {row.testCase.title}
+                            </td>
+                            <td>
+                              <Badge tone={row.testCase.status === 'ready' ? 'green' : 'amber'}>
+                                {toLabel(row.testCase.status)}
+                              </Badge>
+                            </td>
+                            <td>
+                              <Badge
+                                tone={row.testCase.priority === 'critical' ? 'red' : 'blue'}
+                              >
+                                {toLabel(row.testCase.priority)}
+                              </Badge>
+                            </td>
+                            <td>
+                              {row.isAlreadyInDb ? (
+                                <Badge tone="gray">이미 DB에 있음</Badge>
+                              ) : (
+                                <Badge tone="green">동기화 가능</Badge>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+                  {isSyncingLocalCases
+                    ? '동기화할 로컬 케이스를 찾는 중입니다.'
+                    : '추가로 동기화할 로컬 케이스가 없습니다.'}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
+              <p className="text-sm text-slate-500">
+                선택한 케이스 {selectedMigrationRows.length}개를 DB로 저장합니다.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => setIsSyncPanelOpen(false)}>
+                  닫기
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!selectedMigrationRows.length || isSyncingLocalCases}
+                  onClick={() => {
+                    void handleSyncSelectedCases()
+                  }}
+                >
+                  선택한 케이스 동기화
+                </Button>
+              </div>
+            </div>
+          </div>
         </div>
       ) : null}
       <div className="mb-3 rounded-lg border border-slate-200/70 bg-white px-3 py-2 text-sm text-slate-500 shadow-[0_1px_1px_rgba(15,23,42,0.025)]">
