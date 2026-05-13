@@ -7,6 +7,7 @@ export function mapTestCaseFromApi(apiTestCase: TestCaseApiRecord): TestCase {
     id: apiTestCase.id,
     workspaceId: apiTestCase.workspaceId,
     projectId: apiTestCase.projectId,
+    source: 'api',
     title: apiTestCase.title,
     description: apiTestCase.description ?? undefined,
     preconditions: apiTestCase.preconditions ?? undefined,

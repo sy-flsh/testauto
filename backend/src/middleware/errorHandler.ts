@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { HttpError } from "../utils/httpError";
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) {
@@ -28,6 +29,36 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
       });
       return;
     }
+  }
+
+  if (error instanceof HttpError) {
+    res.status(error.statusCode).json({
+      error: error.errorCode,
+      message: error.message,
+      details: error.details
+    });
+    return;
+  }
+
+  if (
+    error &&
+    typeof error === "object" &&
+    "statusCode" in error &&
+    typeof (error as { statusCode?: unknown }).statusCode === "number"
+  ) {
+    const customError = error as {
+      statusCode: number;
+      errorCode?: string;
+      message?: string;
+      details?: unknown;
+    };
+
+    res.status(customError.statusCode).json({
+      error: customError.errorCode ?? "Error",
+      message: customError.message ?? "요청 처리에 실패했습니다.",
+      details: customError.details
+    });
+    return;
   }
 
   console.error(error);

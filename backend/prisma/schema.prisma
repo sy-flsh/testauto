@@ -36,6 +36,7 @@ enum TestResultStatus {
   passed
   failed
   blocked
+  skipped
   untested
 }
 
@@ -172,6 +173,7 @@ model TestRun {
   workspaceId String
   projectId   String
   name        String
+  description String?
   status      TestRunStatus     @default(planned)
   startedAt   DateTime?
   completedAt DateTime?

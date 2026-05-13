@@ -50,6 +50,13 @@ function saveSnapshot(items: TestCase[]) {
   return nextItems
 }
 
+function markLocalSource(testCase: TestCase): TestCase {
+  return {
+    ...testCase,
+    source: testCase.source ?? 'local',
+  }
+}
+
 function mergeById(base: TestCase[], incoming: TestCase[]) {
   const map = new Map(base.map((item) => [item.id, item]))
 
@@ -69,7 +76,7 @@ async function createTestCaseWithFallback(testCase: TestCase) {
     const created = await apiCreateTestCase(testCase.projectId, testCase)
     return { testCase: created, fallbackUsed: false }
   } catch {
-    return { testCase, fallbackUsed: true }
+    return { testCase: markLocalSource(testCase), fallbackUsed: true }
   }
 }
 
@@ -81,7 +88,7 @@ async function updateTestCaseWithFallback(
     const updated = await apiUpdateTestCase(testCaseId, nextTestCase)
     return { testCase: updated, fallbackUsed: false }
   } catch {
-    return { testCase: nextTestCase, fallbackUsed: true }
+    return { testCase: markLocalSource(nextTestCase), fallbackUsed: true }
   }
 }
 
@@ -124,7 +131,9 @@ export const useTestCaseStore = create<TestCaseStore>((set, get) => ({
 
     responses.forEach((response) => {
       if (response.status === 'fulfilled') {
-        nextCases.push(...response.value.testCases)
+        nextCases.push(
+          ...response.value.testCases.map((testCase) => ({ ...testCase, source: 'api' as const })),
+        )
       } else {
         failedProjectIds.push('unknown')
       }
@@ -260,11 +269,11 @@ export const useTestCaseStore = create<TestCaseStore>((set, get) => ({
     for (const testCase of testCases) {
       try {
         const created = await apiCreateTestCase(testCase.projectId, testCase)
-        migrated.push(created)
+        migrated.push({ ...created, source: 'api' })
 
         set((state) => {
           const remaining = state.testCases.filter((item) => item.id !== testCase.id)
-          const nextActive = saveSnapshot(mergeById(remaining, [created]))
+          const nextActive = saveSnapshot(mergeById(remaining, [{ ...created, source: 'api' }]))
           saveBackupSnapshot(mergeById(loadStoredBackupTestCases(), [testCase]))
 
           return {

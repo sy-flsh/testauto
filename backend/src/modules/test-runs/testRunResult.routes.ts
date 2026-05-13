@@ -1,12 +1,14 @@
 import { Router } from "express";
-import { validateBody } from "../../middleware/validate";
 import {
+  bulkDeleteTestRunResults,
+  bulkUpdateTestRunResults,
   deleteTestRunResult,
-  testRunResultUpdateSchema,
   updateTestRunResult
 } from "./testRun.controller";
 
 export const testRunResultRouter = Router();
 
-testRunResultRouter.patch("/:resultId", validateBody(testRunResultUpdateSchema), updateTestRunResult);
+testRunResultRouter.patch("/bulk", bulkUpdateTestRunResults);
+testRunResultRouter.delete("/bulk", bulkDeleteTestRunResults);
+testRunResultRouter.patch("/:resultId", updateTestRunResult);
 testRunResultRouter.delete("/:resultId", deleteTestRunResult);

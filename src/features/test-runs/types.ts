@@ -22,6 +22,8 @@ export type TestRun = {
   startedAt?: string
   completedAt?: string
   createdBy: string
+  createdAt?: string
+  updatedAt?: string
 }
 
 export type TestRunResult = {
@@ -35,4 +37,6 @@ export type TestRunResult = {
   triageStatus?: TriageStatus
   blockedReason?: string
   defectIds: string[]
+  createdAt?: string
+  updatedAt?: string
 }

@@ -85,8 +85,18 @@ export function TestRunDetailPage() {
   const project = useCurrentProject()
   const testRuns = useDataStore((state) => state.testRuns)
   const testRunResults = useDataStore((state) => state.testRunResults)
+  const isLoadingTestRuns = useDataStore((state) => state.isLoadingTestRuns)
+  const hasLoadedTestRuns = useDataStore((state) => state.hasLoadedTestRuns)
+  const testRunMessage = useDataStore((state) => state.testRunMessage)
+  const testRunMessageTone = useDataStore((state) => state.testRunMessageTone)
+  const testRunResultMessage = useDataStore((state) => state.testRunResultMessage)
+  const testRunResultMessageTone = useDataStore((state) => state.testRunResultMessageTone)
+  const testRunResultBulkMessage = useDataStore((state) => state.testRunResultBulkMessage)
+  const testRunResultBulkMessageTone = useDataStore(
+    (state) => state.testRunResultBulkMessageTone,
+  )
   const createTestRunResult = useDataStore((state) => state.createTestRunResult)
-  const bulkCreateTestRunResults = useDataStore((state) => state.bulkCreateTestRunResults)
+  const bulkAddTestCasesToRun = useDataStore((state) => state.bulkAddTestCasesToRun)
   const bulkDeleteTestRunResults = useDataStore((state) => state.bulkDeleteTestRunResults)
   const updateTestRunResult = useDataStore((state) => state.updateTestRunResult)
   const testCases = useTestCaseStore((state) => state.testCases)
@@ -280,7 +290,7 @@ export function TestRunDetailPage() {
   const addableCaseCount = addableProjectCases.length
   const selectedAddCaseCount = selectedAddCases.length
 
-  function applyResultStatusChange(
+  async function applyResultStatusChange(
     resultId: string,
     nextStatus: TestResultStatus,
     options?: { advance?: boolean },
@@ -288,7 +298,7 @@ export function TestRunDetailPage() {
     const currentIndex = results.findIndex((result) => result.id === resultId)
     const nextStep = currentIndex >= 0 ? results[currentIndex + 1] : undefined
 
-    updateTestRunResult(resultId, (current) => {
+    const updated = await updateTestRunResult(resultId, (current) => {
       if (nextStatus === 'untested') {
         return {
           ...current,
@@ -307,6 +317,7 @@ export function TestRunDetailPage() {
         triageStatus: nextStatus === 'failed' ? 'needs_triage' : 'none',
       }
     })
+    if (!updated) return
     setIsEditingNote(false)
 
     if (options?.advance) {
@@ -324,7 +335,7 @@ export function TestRunDetailPage() {
     nextStatus: TestResultStatus,
     options?: { advance?: boolean },
   ) {
-    applyResultStatusChange(resultId, nextStatus, options)
+    void applyResultStatusChange(resultId, nextStatus, options)
   }
 
   function openResultDrawer(resultId: string) {
@@ -471,21 +482,22 @@ export function TestRunDetailPage() {
     setNoteDraft(activeResult?.note ?? '')
   }
 
-  function saveNoteEdit() {
+  async function saveNoteEdit() {
     if (!activeResult) return
 
-    updateTestRunResult(activeResult.id, (current) => ({
+    const updated = await updateTestRunResult(activeResult.id, (current) => ({
       ...current,
       note: noteDraft.trim() || undefined,
     }))
+    if (!updated) return
     setIsEditingNote(false)
   }
 
-  function applyBulkResultStatus(nextStatus: TestResultStatus) {
+  async function applyBulkResultStatus(nextStatus: TestResultStatus) {
     const selectedIds = selectedResults.map((result) => result.id)
     if (!selectedIds.length) return
 
-    useDataStore.getState().bulkUpdateTestRunResults(selectedIds, (current) => {
+    const updated = await useDataStore.getState().bulkUpdateTestRunResults(selectedIds, (current) => {
       if (nextStatus === 'untested') {
         return {
           ...current,
@@ -505,10 +517,11 @@ export function TestRunDetailPage() {
       }
     })
 
+    if (!updated.length) return
     clearSelectedResults()
   }
 
-  function handleDeleteSelectedResults() {
+  async function handleDeleteSelectedResults() {
     const selectedIds = selectedRemoveResults.map((result) => result.id)
     if (!selectedIds.length) return
 
@@ -519,7 +532,8 @@ export function TestRunDetailPage() {
     const firstRemainingResult =
       results.find((result) => !selectedIdSet.has(result.id)) ?? undefined
 
-    bulkDeleteTestRunResults(selectedIds)
+    const deleted = await bulkDeleteTestRunResults(selectedIds)
+    if (!deleted) return
     setSelectedResultIds((current) => current.filter((id) => !selectedIdSet.has(id)))
     setRecentlyAddedResultIds((current) => current.filter((id) => !selectedIdSet.has(id)))
     closeCaseRemoveDrawer()
@@ -529,26 +543,16 @@ export function TestRunDetailPage() {
     }
   }
 
-  function handleAddSelectedCases() {
+  async function handleAddSelectedCases() {
     if (!run) return
 
     const selectedIds = selectedAddCases.map((testCase) => testCase.id)
     if (!selectedIds.length) return
 
-    const newResults = selectedAddCases.map((testCase, index) => ({
-      id: `rr-${Date.now()}-${index}`,
-      testRunId: run.id,
-      testCaseId: testCase.id,
-      result: 'untested' as const,
-      executedBy: undefined,
-      executedAt: undefined,
-      note: undefined,
-      triageStatus: 'none' as const,
-      defectIds: [],
-    }))
+    const created = await bulkAddTestCasesToRun(run.id, selectedIds)
+    if (!created.length) return
 
-    bulkCreateTestRunResults(newResults)
-    setRecentlyAddedResultIds(newResults.map((result) => result.id))
+    setRecentlyAddedResultIds(created.map((result) => result.id))
     setDrawerNotice('')
     closeCasePickerDrawer()
   }
@@ -689,6 +693,13 @@ export function TestRunDetailPage() {
   }
 
   if (!run) {
+    if (isLoadingTestRuns || !hasLoadedTestRuns) {
+      return (
+        <section className="workspace-panel p-5 text-sm text-slate-500">
+          테스트 실행 정보를 불러오는 중입니다.
+        </section>
+      )
+    }
     return <Navigate to={`/w/${workspace.id}/projects/${project?.id}/test-runs`} replace />
   }
 
@@ -711,6 +722,39 @@ export function TestRunDetailPage() {
           </div>
         }
       />
+      {testRunMessage ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            testRunMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+          >
+          {testRunMessage}
+        </div>
+      ) : null}
+      {testRunResultMessage ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            testRunResultMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          {testRunResultMessage}
+        </div>
+      ) : null}
+      {testRunResultBulkMessage ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            testRunResultBulkMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          {testRunResultBulkMessage}
+        </div>
+      ) : null}
       <div className="workspace-panel mb-4 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -796,23 +840,24 @@ export function TestRunDetailPage() {
               <Button
                 variant="primary"
                 onClick={() => {
-                  if (!defaultCaseId) return
-                  createTestRunResult({
-                    id: `rr-${Date.now()}`,
-                    testRunId: run.id,
-                    testCaseId: defaultCaseId,
-                    result: resultStatus,
-                    executedBy: resultStatus === 'untested' ? undefined : 'u-1',
-                    executedAt:
-                      resultStatus === 'untested' ? undefined : new Date().toISOString(),
-                    note: note.trim() || undefined,
-                    triageStatus: resultStatus === 'failed' ? 'needs_triage' : 'none',
-                    defectIds: [],
-                  })
-                  setIsAddingResult(false)
-                  setSelectedCaseId('')
-                  setResultStatus('passed')
-                  setNote('')
+                  void (async () => {
+                    if (!defaultCaseId) return
+                    const created = await createTestRunResult({
+                      testRunId: run.id,
+                      testCaseId: defaultCaseId,
+                      result: resultStatus,
+                      executedBy: resultStatus === 'untested' ? undefined : 'u-1',
+                      executedAt:
+                        resultStatus === 'untested' ? undefined : new Date().toISOString(),
+                      note: note.trim() || undefined,
+                      triageStatus: resultStatus === 'failed' ? 'needs_triage' : 'none',
+                    })
+                    if (!created) return
+                    setIsAddingResult(false)
+                    setSelectedCaseId('')
+                    setResultStatus('passed')
+                    setNote('')
+                  })()
                 }}
                 disabled={!defaultCaseId}
               >

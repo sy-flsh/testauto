@@ -2,7 +2,7 @@
 
 Node.js, Express, TypeScript, Prisma, PostgreSQL 기반 TestOps Workspace 백엔드입니다.
 
-현재 백엔드는 AI 테스트 케이스 초안 생성 API만 프론트엔드 Generator 화면과 연결되어 있습니다. 기존 React/Vite 앱의 테스트 케이스 저장 흐름은 localStorage를 유지합니다.
+현재 백엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API가 프론트엔드와 연결되어 있습니다. 기존 React/Vite 앱의 테스트 케이스 저장 흐름은 localStorage fallback / backup으로 유지합니다.
 
 ## 구성
 
@@ -68,6 +68,33 @@ curl http://localhost:4000/api/workspaces
 curl http://localhost:4000/api/workspaces/w-qa/projects
 curl http://localhost:4000/api/projects/p-web/test-cases
 curl "http://localhost:4000/api/workspaces/w-qa/search?q=로그인"
+```
+
+Test Run API 예시:
+
+```bash
+curl http://localhost:4000/api/projects/p-web/test-runs
+curl http://localhost:4000/api/test-runs/tr-501
+curl -X POST http://localhost:4000/api/projects/p-web/test-runs \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "5월 회귀 테스트",
+    "description": "릴리즈 후보 회귀 실행",
+    "status": "planned",
+    "testCaseIds": ["tc-101", "tc-102"]
+  }'
+curl -X PATCH http://localhost:4000/api/test-run-results/rr-1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "passed",
+    "note": "정상 동작 확인"
+  }'
+curl -X PATCH http://localhost:4000/api/test-run-results/bulk \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resultIds": ["rr-1", "rr-2"],
+    "status": "failed"
+  }'
 ```
 
 AI 테스트 케이스 초안 생성 예시:

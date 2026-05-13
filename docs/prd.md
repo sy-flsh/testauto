@@ -305,7 +305,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ## 8. 데이터 저장 방식
 
-현재 프론트엔드는 AI 테스트 케이스 초안 생성 API와 Test Case CRUD API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으나, Test Run / Test Result / Defect / QA Action 등 나머지 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
+현재 프론트엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으며, Test Case와 Test Run 계열 데이터는 API를 source of truth로 사용하고 localStorage는 fallback / migration backup으로 유지한다. Defect / QA Action 등 일부 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
 
 ### 현재 저장 계층
 
@@ -321,6 +321,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
   - 저장 key: `testops-mvp:test-cases:v1`
 - `src/app/dataStore.ts`
   - 워크스페이스, 사용자, 프로젝트, 테스트 실행, 테스트 실행 결과, 이슈를 관리한다.
+  - Test Run / Test Run Result는 API 우선 저장, localStorage는 backup snapshot으로 유지한다.
   - Zustand persist 기반으로 localStorage에 저장한다.
   - 저장 key: `testops-data-store`
 - `src/app/store.ts`
@@ -1051,6 +1052,7 @@ fallback 처리:
 - 기존 `TestRun` 데이터 구조를 최대한 유지한다.
 - 기존 `TestRunResult` 데이터 구조를 최대한 유지한다.
 - TestRun 생성 시 선택된 테스트 케이스 ID 목록을 기반으로 TestRunResult 배열을 생성한다.
+- TestRun 생성 요청에는 DB에 저장된 테스트 케이스 ID만 포함되어야 하며, DB에 없는 `testCaseId`가 포함되면 서버는 `400`과 `missingTestCaseIds`로 명시적으로 응답한다.
 - TestRunResult 초기값:
   - `id`: 신규 result ID
   - `testRunId`: 생성된 TestRun ID
@@ -1071,6 +1073,8 @@ fallback 처리:
 - 테스트 케이스 선택 영역은 목록 스캔이 쉬운 표 또는 체크 리스트 형태로 제공한다.
 - 선택된 테스트 케이스 수를 표시한다.
 - 선택하지 않고 저장하려는 경우 안내 문구를 표시한다.
+- Test Run 생성 화면에서는 DB에 저장된 테스트 케이스만 선택할 수 있고, localStorage 전용 케이스는 `DB 동기화 필요`로 표시한다.
+- localStorage 전용 테스트 케이스는 로컬 케이스 동기화 기능으로 먼저 DB에 저장한 뒤 Test Run에 포함할 수 있다.
 - 저장 완료 후 Test Run Detail로 이동한다.
 - Test Run Detail은 실행 결과 테이블과 overlay runner drawer 구조를 유지한다.
 - Test Run Detail의 편집 버튼은 별도 Test Run 편집 페이지로 이동해야 하며, 해당 페이지에서 테스트 실행명, 설명/메모, 상태를 편집하고 삭제할 수 있어야 한다.
@@ -1101,6 +1105,7 @@ fallback 처리:
 - 테스트 케이스가 있는 프로젝트에서 Test Run 생성을 시작한다.
 - 테스트 케이스를 1개 선택하고 저장하면 TestRunResult 1개가 생성된다.
 - 테스트 케이스를 여러 개 선택하고 저장하면 선택 수만큼 TestRunResult가 생성된다.
+- localStorage 전용 테스트 케이스는 Test Run 생성 선택 대상에서 제외되고 `DB 동기화 필요`로 표시된다.
 - 생성 후 Test Run Detail로 이동한다.
 - Test Run Detail에 선택된 테스트 케이스들이 `untested` 상태로 표시된다.
 - Test Run Detail에서 케이스 추가 버튼으로 누락된 테스트 케이스를 추가할 수 있다.
@@ -1525,7 +1530,7 @@ Status: Partially Completed
 
 ### Phase 6-2: 프론트엔드 Test Run / Test Run Result API 전환
 
-Status: TODO
+Status: DONE
 
 목표:
 

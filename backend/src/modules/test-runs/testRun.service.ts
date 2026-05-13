@@ -7,6 +7,9 @@ export const testRunService = {
   update: testRunRepository.update,
   delete: testRunRepository.delete,
   createResult: testRunRepository.createResult,
+  bulkAddResults: testRunRepository.bulkAddResults,
   updateResult: testRunRepository.updateResult,
+  bulkUpdateResults: testRunRepository.bulkUpdateResults,
+  bulkDeleteResults: testRunRepository.bulkDeleteResults,
   deleteResult: testRunRepository.deleteResult
 };

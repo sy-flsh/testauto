@@ -13,6 +13,7 @@ export type TestCase = {
   id: string
   workspaceId: string
   projectId: string
+  source?: 'api' | 'local'
   title: string
   description?: string
   preconditions?: string

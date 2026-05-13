@@ -2,7 +2,7 @@
 
 React, TypeScript, Vite, Tailwind CSS 기반의 테스트 운영 워크스페이스 MVP입니다. 현재 프론트엔드는 워크스페이스/프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션을 확인할 수 있습니다.
 
-Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backend/`에 추가되어 있습니다. AI 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있고, localStorage는 fallback/migration backup으로 유지합니다.
+Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backend/`에 추가되어 있습니다. AI 초안 생성 API, Test Case CRUD API, Test Run/Test Run Result API가 프론트엔드와 연결되어 있고, localStorage는 fallback/migration backup으로 유지합니다.
 
 제품 방향성과 차별화 전략, Roadmap은 [docs/prd.md](docs/prd.md)를 참고하세요.
 
@@ -19,13 +19,13 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - Test Cases 목록에서 localStorage 백업 데이터를 DB로 동기화
 - 기능명과 상세 기능 설명 기반 OpenAI 테스트 케이스 초안 생성
 - AI 생성 실패 시 rule-based fallback
-- 테스트 실행 목록, 테스트 케이스 선택 기반 실행 생성, 실행 결과 상세 화면
+- 백엔드 API 기반 테스트 실행 목록/상세/생성/수정/삭제와 실행 결과 관리
 - 결함 목록, 필터, 상세 화면
 - 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션 통합 검색
 - mock data 기반 테스트 자산 관계 표현
 - Zustand 기반 현재 워크스페이스/프로젝트/검색어 상태 관리
 
-테스트 케이스는 생성/수정/삭제 결과가 백엔드 API에 저장되며, localStorage는 fallback/migration backup으로 유지됩니다. 테스트 실행 생성과 실행 결과 초안도 localStorage에 저장됩니다. 결함, QA 액션의 생성/수정은 아직 구현되지 않았습니다. Test Cases 목록에서는 localStorage 백업 데이터를 DB로 동기화할 수 있습니다.
+테스트 케이스는 생성/수정/삭제 결과가 백엔드 API에 저장되며, localStorage는 fallback/migration backup으로 유지됩니다. 테스트 실행과 실행 결과도 백엔드 API가 source of truth이고, localStorage는 backup snapshot으로 유지됩니다. 결함, QA 액션의 생성/수정은 아직 구현되지 않았습니다. Test Cases 목록에서는 localStorage 백업 데이터를 DB로 동기화할 수 있습니다.
 
 ## 주요 화면
 
@@ -111,25 +111,26 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 `/w/:workspaceId/projects/:projectId/test-runs`  
 `/w/:workspaceId/projects/:projectId/test-runs/:runId`
 
-테스트 실행 세션과 실행 결과를 확인합니다. 실행 결과는 `passed`, `failed`, `blocked`, `untested` 상태를 기준으로 표시됩니다. 일부 실행 결과에는 `triageStatus`, `blockedReason`이 포함됩니다.
+테스트 실행 세션과 실행 결과를 확인합니다. 실행 결과는 `passed`, `failed`, `blocked`, `skipped`, `untested` 상태를 기준으로 표시됩니다. 일부 실행 결과에는 `triageStatus`, `blockedReason`이 포함됩니다.
 
 현재 지원하는 동작:
 
 - 테스트 실행명, 설명/메모, 상태 입력
 - 현재 프로젝트의 테스트 케이스 검색/상태/우선순위 필터
 - 실행 대상 테스트 케이스 복수 선택
-- 선택된 테스트 케이스별 `untested` 실행 결과 초안 생성
+- Test Run 생성 시 DB에 저장된 테스트 케이스만 선택할 수 있고, localStorage 전용 케이스는 `DB 동기화 필요`로 표시된다
+- 선택된 테스트 케이스별 `untested` 결과 초안 생성
+- Test Run 생성과 Test Run Result 초안 생성이 API transaction으로 함께 저장
 - 저장 후 Test Run Detail로 이동
 - Test Run Detail에서 추가 가능한 테스트 케이스를 선택해 실행에 추가
+- Test Run Detail에서 현재 실행에 포함된 테스트 케이스를 선택해 제거
 - Test Run Detail에서 테스트 케이스명, 행, 결과 Badge 클릭 시 overlay runner drawer 열기
 - drawer에서 결과 상태 변경, 다음 테스트 케이스 자동 이동, 마지막 케이스 안내
+- drawer에서 메모 수정, 결과 상태 변경, 테스트 케이스 상세보기 이동
+- drawer 왼쪽 경계 드래그로 폭 조절
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경
 - Test Run Detail의 결과/추가/삭제 목록에서 체크박스를 드래그해 여러 케이스를 선택
 - Test Run Detail의 편집 버튼으로 별도 Test Run 편집 페이지에 이동해 테스트 실행명, 설명/메모, 상태를 편집하고 삭제
-- Test Run Detail의 케이스 삭제 버튼으로 현재 실행에 포함된 테스트 케이스를 선택해 제거
-- drawer 왼쪽 경계 드래그로 폭 조절
-- drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 이동
-- drawer에서 메모를 수정하고 즉시 저장
 
 ### Defects
 
@@ -146,11 +147,11 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 
 ## 데이터 저장 방식
 
-현재 프론트엔드는 DB에 연결되어 있지 않습니다. 테스트 케이스는 백엔드 API를 우선 사용하고 localStorage는 fallback/backup으로 유지합니다.
+현재 프론트엔드는 백엔드 API를 우선 사용하고 localStorage는 fallback/backup으로 유지합니다.
 
-- 워크스페이스, 프로젝트, 테스트 실행, 테스트 실행 결과, 결함, QA 액션은 `src/data/mockData.ts`의 정적 mock data를 초기값으로 사용합니다.
-- 테스트 실행과 테스트 실행 결과 생성 데이터는 Zustand persist 기반 localStorage에 저장됩니다.
-- 테스트 케이스는 최초 실행 시 `src/data/mockData.ts`의 mock data를 localStorage에 초기화한 뒤 백엔드 API를 우선 사용하고, localStorage는 fallback/backup으로 남겨 둡니다.
+- 워크스페이스, 프로젝트, 결함, QA 액션은 `src/data/mockData.ts`의 정적 mock data를 초기값으로 사용합니다.
+- 테스트 실행과 테스트 실행 결과는 백엔드 API를 source of truth로 사용하고, localStorage는 fallback/backup snapshot으로 유지합니다.
+- 테스트 케이스는 백엔드 API를 source of truth로 사용하고, localStorage는 fallback/backup으로 남겨 둡니다.
 - localStorage key는 `testops-mvp:test-cases:v1`입니다.
 - localStorage 백업 이관용 데이터는 `testops-mvp:test-cases:backup:v1`에 보관합니다.
 - CSV 가져오기로 저장한 테스트 케이스도 API 우선 저장을 사용하고, 실패 시 localStorage backup을 유지합니다.
@@ -173,7 +174,7 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 - PostgreSQL
 - Docker Compose 기반 로컬 PostgreSQL
 
-현재 백엔드는 AI 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있습니다. 기존 localStorage는 fallback/migration backup으로 유지됩니다.
+현재 백엔드는 AI 초안 생성 API, Test Case CRUD API, Test Run/Test Run Result API가 프론트엔드와 연결되어 있습니다. 기존 localStorage는 fallback/migration backup으로 유지됩니다.
 
 ### 프론트엔드 / 백엔드 함께 실행하기
 

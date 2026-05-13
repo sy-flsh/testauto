@@ -69,7 +69,7 @@ function TestRunEditForm({
     [description, name, status],
   )
 
-  function handleSave() {
+  async function handleSave() {
     const trimmedName = name.trim()
     if (!trimmedName) {
       setFormError('테스트 실행명을 입력하세요.')
@@ -78,7 +78,7 @@ function TestRunEditForm({
 
     const nextDates = resolveRunDates(startedAt, completedAt, status)
 
-    updateTestRun(runId, (current) => ({
+    const updated = await updateTestRun(runId, (current) => ({
       ...current,
       name: trimmedName,
       description: description.trim() || undefined,
@@ -87,14 +87,24 @@ function TestRunEditForm({
       completedAt: nextDates.completedAt,
     }))
 
+    if (!updated) {
+      setFormError('테스트 실행 저장에 실패했습니다.')
+      return
+    }
+
     navigate(`/w/${workspaceId}/projects/${projectId}/test-runs/${runId}`)
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     const confirmed = window.confirm('이 테스트 실행을 삭제할까요? 관련 실행 결과도 함께 삭제됩니다.')
     if (!confirmed) return
 
-    deleteTestRun(runId)
+    const deleted = await deleteTestRun(runId)
+    if (!deleted) {
+      setFormError('테스트 실행 삭제에 실패했습니다.')
+      return
+    }
+
     navigate(`/w/${workspaceId}/projects/${projectId}/test-runs`, { replace: true })
   }
 
@@ -191,6 +201,18 @@ export function TestRunEditPage() {
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const run = useDataStore((state) => state.testRuns.find((item) => item.id === runId))
+  const isLoadingTestRuns = useDataStore((state) => state.isLoadingTestRuns)
+  const hasLoadedTestRuns = useDataStore((state) => state.hasLoadedTestRuns)
+  const testRunMessage = useDataStore((state) => state.testRunMessage)
+  const testRunMessageTone = useDataStore((state) => state.testRunMessageTone)
+
+  if (!run && (isLoadingTestRuns || !hasLoadedTestRuns)) {
+    return (
+      <section className="workspace-panel p-5 text-sm text-slate-500">
+        테스트 실행 정보를 불러오는 중입니다.
+      </section>
+    )
+  }
 
   if (!run) {
     return <Navigate to={`/w/${workspace.id}/projects/${project?.id}/test-runs`} replace />
@@ -202,6 +224,17 @@ export function TestRunEditPage() {
         title="테스트 실행 편집"
         description={`담당 ${userName(run.createdBy)} · 시작 ${formatDate(run.startedAt)}`}
       />
+      {testRunMessage ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            testRunMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          {testRunMessage}
+        </div>
+      ) : null}
       <TestRunEditForm
         completedAt={run.completedAt}
         key={run.id}
