@@ -122,6 +122,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - Test Run Detail의 케이스 추가/삭제 drawer에서는 검색, 상태/우선순위 필터, 체크박스 드래그 다중 선택을 사용할 수 있다.
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있다.
 - drawer에서 메모를 수정하고 즉시 저장할 수 있다.
+- 테스트 실행과 테스트 실행 결과는 아직 localStorage 기반 저장으로 동작한다.
 
 ### 이슈
 
@@ -1521,6 +1522,75 @@ Status: Partially Completed
 - 전환 초기에 localStorage와 API 데이터의 기준이 어긋날 수 있다.
 - fallback 정책이 불명확하면 사용자는 저장 방식이 바뀐 사실을 체감하기 어렵다.
 - Test Case CRUD부터 전환할 때 목록/상세/검색의 데이터 동기화 범위를 명확히 하지 않으면 회귀가 생길 수 있다.
+
+### Phase 6-2: 프론트엔드 Test Run / Test Run Result API 전환
+
+Status: TODO
+
+목표:
+
+- Test Run 목록/상세/생성/수정/삭제를 백엔드 API와 PostgreSQL DB 기준으로 전환한다.
+- Test Run 생성 시 선택된 Test Case 기준으로 TestRunResult를 함께 생성한다.
+- Test Run Detail에서 결과 상태 변경, 일괄 상태 변경, 케이스 추가/삭제, runner drawer 편집 흐름을 API 기반으로 유지한다.
+- Test Plan에서 Test Run 생성 시 연결된 Test Run 요약과 연결 관계를 유지한다.
+- API 실패 시 localStorage fallback은 임시 백업 용도로만 유지하고, 쓰기 실패를 조용히 숨기지 않는다.
+
+이번 Phase에서 구현할 범위:
+
+- 프론트엔드 Test Run API client 추가
+- TestRun / TestRunResult DTO mapper 추가
+- TestRun store를 API 기반으로 전환
+- Test Run 목록 조회 / 상세 조회 / 생성 / 수정 / 삭제 API 연결
+- Test Run 생성 시 TestRunResult 생성 API 연결
+- Test Run Detail의 결과 상태 변경 API 연결
+- Test Run Result 일괄 상태 변경 API 연결
+- Test Run Detail의 케이스 추가/삭제 API 연결
+- runner drawer에서 상태 변경 / 메모 수정 / 상세 이동 흐름 유지
+- localStorage fallback / migration backup 정책 유지
+- README.md에 실행/검증 방법 추가
+
+이번 Phase에서 제외할 범위:
+
+- 인증/권한
+- Defect API 전환
+- Test Plan API 전환 전체
+- OpenAI API 변경
+- 배포 환경 설정
+- 실시간 협업
+
+전환 우선순위:
+
+1. Test Run 목록 조회
+2. Test Run 상세 조회
+3. Test Run 생성
+4. Test Run 수정
+5. Test Run 삭제
+6. Test Run 생성 시 Result 초안 생성
+7. Test Run Detail에서 Result 상태 변경
+8. Test Run Result 일괄 상태 변경
+9. 기존 Test Run에 Test Case 추가/삭제
+10. Test Plan에서 Test Run 연결 유지
+
+완료 기준:
+
+- Test Run 목록이 백엔드 API에서 로드된다.
+- Test Run 생성 시 DB에 저장된다.
+- 선택된 Test Case 기준으로 TestRunResult가 DB에 저장된다.
+- Test Run Detail에서 상태 변경 시 DB에 반영된다.
+- Test Run Result 일괄 변경 시 DB에 반영된다.
+- 기존 Test Run에 Test Case 추가/삭제 시 DB에 반영된다.
+- 새로고침 후에도 Test Run과 Result 상태가 유지된다.
+- Test Plan에서 연결된 Test Run 요약이 깨지지 않는다.
+- fallback 또는 임시 백업 정책이 명확히 안내된다.
+- npm run build와 npm run lint가 통과한다.
+
+리스크:
+
+- TestRun 생성과 TestRunResult 생성이 분리되면 일부만 저장되는 불일치가 생길 수 있다.
+- 기존 localStorage store에서 여러 엔티티를 동시에 저장할 때 상태 업데이트 순서에 주의해야 한다.
+- 실행 대상 테스트 케이스가 많은 경우 생성 모달과 케이스 추가/삭제 drawer가 복잡해질 수 있다.
+- Test Plan과의 연결 유지 정책이 불명확하면 기존 요약 화면이 흔들릴 수 있다.
+- localStorage와 API/DB 저장소가 병행되는 동안 데이터 출처가 혼동될 수 있다.
 
 ### Phase 7: 협업 기능
 
