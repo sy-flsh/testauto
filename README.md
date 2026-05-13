@@ -25,7 +25,7 @@ Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드는 `backen
 - mock data 기반 테스트 자산 관계 표현
 - Zustand 기반 현재 워크스페이스/프로젝트/검색어 상태 관리
 
-테스트 케이스는 생성/수정/삭제 결과가 백엔드 API에 저장되며, localStorage는 fallback/migration backup으로 유지됩니다. 테스트 실행과 실행 결과도 백엔드 API가 source of truth이고, localStorage는 backup snapshot으로 유지됩니다. 결함, QA 액션의 생성/수정은 아직 구현되지 않았습니다. Test Cases 목록에서는 localStorage 백업 데이터를 DB로 동기화할 수 있습니다.
+테스트 케이스는 생성/수정/삭제 결과가 백엔드 API에 저장되며, localStorage는 fallback/migration backup으로 유지됩니다. 테스트 실행과 실행 결과도 백엔드 API가 source of truth이고, localStorage는 backup snapshot으로 유지됩니다. 결함은 백엔드 API가 source of truth이며, 실패/차단 테스트 실행 결과에서 결함을 생성할 수 있습니다. QA 액션의 생성/수정은 아직 구현되지 않았습니다. Test Cases 목록에서는 localStorage 백업 데이터를 DB로 동기화할 수 있습니다.
 
 ## 주요 화면
 
@@ -137,7 +137,7 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 `/w/:workspaceId/projects/:projectId/defects`  
 `/w/:workspaceId/projects/:projectId/defects/:defectId`
 
-결함 목록과 상세 화면입니다. 상태, 심각도, 우선순위, 담당자, 연결된 테스트 케이스를 확인할 수 있습니다. 일부 결함에는 `releaseBlocking`, `retestStatus`가 포함됩니다.
+결함 목록과 상세 화면입니다. 상태, 심각도, 우선순위, 담당자, 연결된 테스트 케이스와 실행 결과를 확인할 수 있습니다. 일부 결함에는 `releaseBlocking`, `retestStatus`가 포함됩니다. 실패/차단 테스트 실행 결과의 runner drawer에서 결함을 생성할 수 있습니다.
 
 ### Search
 
@@ -152,6 +152,7 @@ AI 초안 생성은 백엔드 AI 생성 API를 먼저 호출합니다. 제목은
 - 워크스페이스, 프로젝트, 결함, QA 액션은 `src/data/mockData.ts`의 정적 mock data를 초기값으로 사용합니다.
 - 테스트 실행과 테스트 실행 결과는 백엔드 API를 source of truth로 사용하고, localStorage는 fallback/backup snapshot으로 유지합니다.
 - 테스트 케이스는 백엔드 API를 source of truth로 사용하고, localStorage는 fallback/backup으로 남겨 둡니다.
+- 결함은 백엔드 API를 source of truth로 사용하고, localStorage는 fallback/backup snapshot으로 유지됩니다.
 - localStorage key는 `testops-mvp:test-cases:v1`입니다.
 - localStorage 백업 이관용 데이터는 `testops-mvp:test-cases:backup:v1`에 보관합니다.
 - CSV 가져오기로 저장한 테스트 케이스도 API 우선 저장을 사용하고, 실패 시 localStorage backup을 유지합니다.

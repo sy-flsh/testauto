@@ -19,6 +19,8 @@ export type Defect = {
   releaseBlocking: boolean
   retestStatus: RetestStatus
   createdAt: string
+  updatedAt?: string
+  source?: 'api' | 'local'
 }
 
 export type DefectFilter = {

@@ -1,5 +1,5 @@
-import { Navigate, useParams } from 'react-router-dom'
-import { useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { useDataStore } from '../app/dataStore'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -13,16 +13,38 @@ import { formatDate, toLabel, userName } from '../lib/format'
 
 export function DefectDetailPage() {
   const { defectId } = useParams()
+  const navigate = useNavigate()
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const defects = useDataStore((state) => state.defects)
+  const isLoadingDefects = useDataStore((state) => state.isLoadingDefects)
+  const hasLoadedDefects = useDataStore((state) => state.hasLoadedDefects)
+  const defectMessage = useDataStore((state) => state.defectMessage)
+  const defectMessageTone = useDataStore((state) => state.defectMessageTone)
+  const clearDefectMessage = useDataStore((state) => state.clearDefectMessage)
+  const hydrateDefect = useDataStore((state) => state.hydrateDefect)
   const updateDefect = useDataStore((state) => state.updateDefect)
+  const deleteDefect = useDataStore((state) => state.deleteDefect)
   const testCases = useTestCaseStore((state) => state.testCases)
   const [isUpdating, setIsUpdating] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
   const defect = defects.find((item) => item.id === defectId)
   const [status, setStatus] = useState<DefectStatus>('open')
   const [retestStatus, setRetestStatus] = useState<RetestStatus>('not_ready')
   const [releaseBlocking, setReleaseBlocking] = useState(false)
+
+  useEffect(() => {
+    if (!defectId) return
+    void hydrateDefect(defectId)
+  }, [defectId, hydrateDefect])
+
+  if (!defect && (isLoadingDefects || !hasLoadedDefects)) {
+    return (
+      <section className="workspace-panel p-5 text-sm text-slate-500">
+        이슈 정보를 불러오는 중입니다.
+      </section>
+    )
+  }
 
   if (!defect) {
     return <Navigate to={`/w/${workspace.id}/projects/${project?.id}/defects`} replace />
@@ -36,19 +58,57 @@ export function DefectDetailPage() {
         title={defect.title}
         description={defect.description}
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              setStatus(defect.status)
-              setRetestStatus(defect.retestStatus)
-              setReleaseBlocking(defect.releaseBlocking)
-              setIsUpdating(true)
-            }}
-          >
-            상태 업데이트
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!window.confirm('이 이슈를 삭제할까요?')) return
+                void (async () => {
+                  setIsDeleting(true)
+                  const deleted = await deleteDefect(defect.id)
+                  setIsDeleting(false)
+                  if (!deleted) return
+                  navigate(`/w/${workspace.id}/projects/${project?.id}/defects`)
+                })()
+              }}
+              disabled={isDeleting}
+            >
+              삭제
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setStatus(defect.status)
+                setRetestStatus(defect.retestStatus)
+                setReleaseBlocking(defect.releaseBlocking)
+                setIsUpdating(true)
+              }}
+            >
+              상태 업데이트
+            </Button>
+          </div>
         }
       />
+      {defectMessage ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            defectMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p>{defectMessage}</p>
+            <button
+              className="text-xs font-medium text-slate-500 transition hover:text-slate-700"
+              type="button"
+              onClick={clearDefectMessage}
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      ) : null}
       {isUpdating ? (
         <div className="workspace-panel mb-4 p-4">
           <div className="grid gap-3 md:grid-cols-[160px_180px_180px_auto]">
@@ -81,21 +141,24 @@ export function DefectDetailPage() {
               <Button variant="secondary" onClick={() => setIsUpdating(false)}>
                 취소
               </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  updateDefect(defect.id, (current) => ({
-                    ...current,
-                    status,
-                    retestStatus,
-                    releaseBlocking,
-                  }))
-                  setIsUpdating(false)
-                }}
-              >
-                저장
-              </Button>
-            </div>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    void (async () => {
+                      const updated = await updateDefect(defect.id, (current) => ({
+                        ...current,
+                        status,
+                        retestStatus,
+                        releaseBlocking,
+                      }))
+                      if (!updated) return
+                      setIsUpdating(false)
+                    })()
+                  }}
+                >
+                  저장
+                </Button>
+              </div>
           </div>
         </div>
       ) : null}

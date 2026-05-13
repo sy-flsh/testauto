@@ -2,7 +2,7 @@
 
 Node.js, Express, TypeScript, Prisma, PostgreSQL 기반 TestOps Workspace 백엔드입니다.
 
-현재 백엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API가 프론트엔드와 연결되어 있습니다. 기존 React/Vite 앱의 테스트 케이스 저장 흐름은 localStorage fallback / backup으로 유지합니다.
+현재 백엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API, Defect API가 프론트엔드와 연결되어 있습니다. 기존 React/Vite 앱의 테스트 케이스 저장 흐름은 localStorage fallback / backup으로 유지합니다.
 
 ## 구성
 
@@ -94,6 +94,26 @@ curl -X PATCH http://localhost:4000/api/test-run-results/bulk \
   -d '{
     "resultIds": ["rr-1", "rr-2"],
     "status": "failed"
+  }'
+```
+
+Defect API 예시:
+
+```bash
+curl http://localhost:4000/api/projects/p-web/defects
+curl http://localhost:4000/api/defects/df-1
+curl -X POST http://localhost:4000/api/projects/p-web/defects \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "로그인 성공 후 대시보드가 표시되지 않음",
+    "description": "실패/차단 결과 기반 결함 예시",
+    "status": "open",
+    "severity": "medium",
+    "priority": "high",
+    "testCaseIds": ["tc-101"],
+    "runResultIds": ["rr-1"],
+    "releaseBlocking": false,
+    "retestStatus": "not_ready"
   }'
 ```
 

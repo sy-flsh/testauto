@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import {
-  defects,
+  defects as mockDefects,
   projects,
   testRunResults,
   testRuns,
@@ -9,6 +9,14 @@ import {
   workspaces,
 } from '../data/mockData'
 import type { Defect } from '../features/defects/types'
+import {
+  createDefect as apiCreateDefect,
+  deleteDefect as apiDeleteDefect,
+  getDefect as apiGetDefect,
+  listProjectDefects,
+  toDefectMutationPayload,
+  updateDefect as apiUpdateDefect,
+} from '../features/defects/api'
 import type { Project } from '../features/projects/types'
 import {
   bulkAddTestCasesToRun as apiBulkAddTestCasesToRun,
@@ -77,12 +85,18 @@ type DataState = {
   testRunResultMessageTone: TestRunStoreMessageTone | null
   testRunResultBulkMessage: string | null
   testRunResultBulkMessageTone: TestRunStoreMessageTone | null
+  isLoadingDefects: boolean
+  hasLoadedDefects: boolean
+  defectMessage: string | null
+  defectMessageTone: TestRunStoreMessageTone | null
   updateUser: (userId: string, updater: (user: User) => User) => void
   updateWorkspace: (workspaceId: string, updater: (workspace: Workspace) => Workspace) => void
   createWorkspace: (workspace: Workspace) => void
   createProject: (project: Project) => void
   hydrateWorkspaceTestRuns: (projectIds: string[]) => Promise<void>
   hydrateTestRun: (testRunId: string) => Promise<void>
+  hydrateWorkspaceDefects: (projectIds: string[]) => Promise<void>
+  hydrateDefect: (defectId: string) => Promise<void>
   createTestRun: (testRun: TestRunCreateInput) => Promise<TestRunWithResults | null>
   updateTestRun: (runId: string, updater: (testRun: TestRun) => TestRun) => Promise<TestRun | null>
   deleteTestRun: (runId: string) => Promise<boolean>
@@ -99,8 +113,10 @@ type DataState = {
     resultIds: string[],
     updater: (result: TestRunResult) => TestRunResult,
   ) => Promise<TestRunResult[]>
-  createDefect: (defect: Defect) => void
-  updateDefect: (defectId: string, updater: (defect: Defect) => Defect) => void
+  createDefect: (defect: Defect) => Promise<Defect | null>
+  updateDefect: (defectId: string, updater: (defect: Defect) => Defect) => Promise<Defect | null>
+  deleteDefect: (defectId: string) => Promise<boolean>
+  clearDefectMessage: () => void
   clearTestRunMessage: () => void
   clearTestRunResultMessages: () => void
 }
@@ -193,6 +209,68 @@ function createResultWarningMessage(action: string) {
   return `테스트 실행 결과 ${action}에 실패해 로컬 백업을 유지했습니다.`
 }
 
+function createDefectWarningMessage(action: string) {
+  return `이슈 ${action}에 실패했습니다.`
+}
+
+function markLocalDefect(defect: Defect): Defect {
+  return {
+    ...defect,
+    source: defect.source ?? 'local',
+  }
+}
+
+function markApiDefect(defect: Defect): Defect {
+  return {
+    ...defect,
+    source: 'api',
+  }
+}
+
+function sortDefects(items: Defect[]) {
+  return [...items].sort((a, b) => {
+    const aUpdated = a.updatedAt ?? a.createdAt ?? ''
+    const bUpdated = b.updatedAt ?? b.createdAt ?? ''
+    const updated = bUpdated.localeCompare(aUpdated)
+    if (updated !== 0) return updated
+    return a.title.localeCompare(b.title)
+  })
+}
+
+function replaceProjectDefects(current: Defect[], projectIds: string[], incoming: Defect[]) {
+  const projectIdSet = new Set(projectIds)
+  return sortDefects([
+    ...current.filter((defect) => !projectIdSet.has(defect.projectId)),
+    ...incoming,
+  ])
+}
+
+function syncDefectResultLinks(
+  currentResults: TestRunResult[],
+  previous: Defect | null,
+  next: Defect,
+) {
+  const previousIds = new Set(previous?.linkedRunResultIds ?? [])
+  const nextIds = new Set(next.linkedRunResultIds)
+  const linkedIds = new Set([...previousIds, ...nextIds])
+  if (!linkedIds.size) return currentResults
+
+  return currentResults.map((result) => {
+    if (!linkedIds.has(result.id)) return result
+    const defectIds = new Set(result.defectIds ?? [])
+    if (previous) {
+      defectIds.delete(previous.id)
+    }
+    if (nextIds.has(result.id)) {
+      defectIds.add(next.id)
+    }
+    return {
+      ...result,
+      defectIds: Array.from(defectIds),
+    }
+  })
+}
+
 export const useDataStore = create<DataState>()(
   persist(
     (set, get) => ({
@@ -201,15 +279,24 @@ export const useDataStore = create<DataState>()(
       projects,
       testRuns,
       testRunResults,
-      defects,
+      defects: mockDefects.map(markLocalDefect),
       isLoadingTestRuns: false,
       hasLoadedTestRuns: false,
+      isLoadingDefects: false,
+      hasLoadedDefects: false,
       testRunMessage: null,
       testRunMessageTone: null,
       testRunResultMessage: null,
       testRunResultMessageTone: null,
       testRunResultBulkMessage: null,
       testRunResultBulkMessageTone: null,
+      defectMessage: null,
+      defectMessageTone: null,
+      clearDefectMessage: () =>
+        set({
+          defectMessage: null,
+          defectMessageTone: null,
+        }),
       clearTestRunMessage: () =>
         set({
           testRunMessage: null,
@@ -323,6 +410,91 @@ export const useDataStore = create<DataState>()(
             hasLoadedTestRuns: true,
             testRunMessage: '테스트 실행 정보를 백엔드에서 불러오지 못해 로컬 백업을 유지했습니다.',
             testRunMessageTone: 'warning',
+          })
+        }
+      },
+      hydrateWorkspaceDefects: async (projectIds) => {
+        const uniqueProjectIds = Array.from(new Set(projectIds.filter(Boolean)))
+        if (!uniqueProjectIds.length) return
+
+        set({
+          isLoadingDefects: true,
+          hasLoadedDefects: false,
+          defectMessage: null,
+          defectMessageTone: null,
+        })
+
+        const responses = await Promise.all(
+          uniqueProjectIds.map(async (projectId) => {
+            try {
+              const defects = await listProjectDefects(projectId)
+              return {
+                projectId,
+                defects,
+                ok: true as const,
+              }
+            } catch {
+              return {
+                projectId,
+                defects: [] as Defect[],
+                ok: false as const,
+              }
+            }
+          }),
+        )
+
+        const incomingDefects: Defect[] = []
+        const successfulProjectIds: string[] = []
+        const failedProjectIds: string[] = []
+
+        for (const response of responses) {
+          if (response.ok) {
+            successfulProjectIds.push(response.projectId)
+            incomingDefects.push(
+              ...response.defects.map((defect) => markApiDefect(defect)),
+            )
+          } else {
+            failedProjectIds.push(response.projectId)
+          }
+        }
+
+        set((state) => ({
+          defects: replaceProjectDefects(state.defects, successfulProjectIds, incomingDefects),
+          isLoadingDefects: false,
+          hasLoadedDefects: true,
+          defectMessage: failedProjectIds.length
+            ? '일부 이슈를 백엔드에서 불러오지 못해 로컬 백업을 유지했습니다.'
+            : null,
+          defectMessageTone: failedProjectIds.length ? 'warning' : null,
+        }))
+      },
+      hydrateDefect: async (defectId) => {
+        set({
+          isLoadingDefects: true,
+          defectMessage: null,
+          defectMessageTone: null,
+        })
+
+        try {
+          const apiDefect = await apiGetDefect(defectId)
+          const mapped = markApiDefect(apiDefect)
+
+          set((state) => ({
+            defects: sortDefects([
+              ...state.defects.filter((item) => item.id !== mapped.id),
+              mapped,
+            ]),
+            isLoadingDefects: false,
+            hasLoadedDefects: true,
+            defectMessage: null,
+            defectMessageTone: null,
+          }))
+        } catch {
+          set({
+            isLoadingDefects: false,
+            hasLoadedDefects: true,
+            defectMessage: '이슈 정보를 백엔드에서 불러오지 못해 로컬 백업을 유지했습니다.',
+            defectMessageTone: 'warning',
           })
         }
       },
@@ -675,14 +847,98 @@ export const useDataStore = create<DataState>()(
           return []
         }
       },
-      createDefect: (defect) =>
-        set((state) => ({ defects: [...state.defects, defect] })),
-      updateDefect: (defectId, updater) =>
-        set((state) => ({
-          defects: state.defects.map((defect) =>
-            defect.id === defectId ? updater(defect) : defect,
-          ),
-        })),
+      createDefect: async (defect) => {
+        try {
+          const payload = toDefectMutationPayload(defect)
+          const created = markApiDefect(
+            await apiCreateDefect(defect.projectId, payload),
+          )
+
+          set((state) => ({
+            defects: sortDefects([
+              ...state.defects.filter((item) => item.id !== created.id),
+              created,
+            ]),
+            testRunResults: syncDefectResultLinks(state.testRunResults, null, created),
+            defectMessage: null,
+            defectMessageTone: null,
+          }))
+
+          return created
+        } catch {
+          set({
+            defectMessage: createDefectWarningMessage('생성'),
+            defectMessageTone: 'error',
+          })
+          return null
+        }
+      },
+      updateDefect: async (defectId, updater) => {
+        const current = get().defects.find((defect) => defect.id === defectId)
+        if (!current) {
+          set({
+            defectMessage: '수정할 이슈를 찾지 못했습니다.',
+            defectMessageTone: 'error',
+          })
+          return null
+        }
+
+        const next = updater(current)
+
+        try {
+          const updated = markApiDefect(
+            await apiUpdateDefect(defectId, toDefectMutationPayload(next)),
+          )
+
+          set((state) => ({
+            defects: sortDefects([
+              ...state.defects.filter((item) => item.id !== updated.id),
+              updated,
+            ]),
+            testRunResults: syncDefectResultLinks(state.testRunResults, current, updated),
+            defectMessage: null,
+            defectMessageTone: null,
+          }))
+
+          return updated
+        } catch {
+          set({
+            defectMessage: createDefectWarningMessage('수정'),
+            defectMessageTone: 'error',
+          })
+          return null
+        }
+      },
+      deleteDefect: async (defectId) => {
+        const current = get().defects.find((defect) => defect.id === defectId)
+        if (!current) {
+          set({
+            defectMessage: '삭제할 이슈를 찾지 못했습니다.',
+            defectMessageTone: 'error',
+          })
+          return false
+        }
+
+        try {
+          await apiDeleteDefect(defectId)
+          set((state) => ({
+            defects: state.defects.filter((defect) => defect.id !== defectId),
+            testRunResults: state.testRunResults.map((result) => ({
+              ...result,
+              defectIds: result.defectIds.filter((id) => id !== defectId),
+            })),
+            defectMessage: null,
+            defectMessageTone: null,
+          }))
+          return true
+        } catch {
+          set({
+            defectMessage: createDefectWarningMessage('삭제'),
+            defectMessageTone: 'error',
+          })
+          return false
+        }
+      },
     }),
     { name: 'testops-data-store' },
   ),

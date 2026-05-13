@@ -11,6 +11,7 @@ export function AppLayout() {
   const { workspaceId } = useParams()
   const workspaces = useDataStore((state) => state.workspaces)
   const projects = useDataStore((state) => state.projects)
+  const hydrateWorkspaceDefects = useDataStore((state) => state.hydrateWorkspaceDefects)
   const hydrateWorkspaceTestCases = useTestCaseStore(
     (state) => state.hydrateWorkspaceTestCases,
   )
@@ -30,10 +31,11 @@ export function AppLayout() {
       if (firstProject) setProject(firstProject.id)
       if (workspaceProjects.length) {
         void hydrateWorkspaceTestCases(workspaceProjects.map((project) => project.id))
+        void hydrateWorkspaceDefects(workspaceProjects.map((project) => project.id))
         void hydrateWorkspaceTestRuns(workspaceProjects.map((project) => project.id))
       }
     }
-  }, [firstProject, hydrateWorkspaceTestCases, hydrateWorkspaceTestRuns, setProject, setWorkspace, workspace, workspaceId, workspaceProjects])
+  }, [firstProject, hydrateWorkspaceDefects, hydrateWorkspaceTestCases, hydrateWorkspaceTestRuns, setProject, setWorkspace, workspace, workspaceId, workspaceProjects])
 
   if (!workspace) return <Navigate to="/workspaces" replace />
 

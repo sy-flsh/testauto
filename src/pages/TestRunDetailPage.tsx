@@ -95,6 +95,9 @@ export function TestRunDetailPage() {
   const testRunResultBulkMessageTone = useDataStore(
     (state) => state.testRunResultBulkMessageTone,
   )
+  const defects = useDataStore((state) => state.defects)
+  const clearDefectMessage = useDataStore((state) => state.clearDefectMessage)
+  const createDefect = useDataStore((state) => state.createDefect)
   const createTestRunResult = useDataStore((state) => state.createTestRunResult)
   const bulkAddTestCasesToRun = useDataStore((state) => state.bulkAddTestCasesToRun)
   const bulkDeleteTestRunResults = useDataStore((state) => state.bulkDeleteTestRunResults)
@@ -111,6 +114,13 @@ export function TestRunDetailPage() {
   const [note, setNote] = useState('')
   const [isEditingNote, setIsEditingNote] = useState(false)
   const [noteDraft, setNoteDraft] = useState('')
+  const [isCreatingDefect, setIsCreatingDefect] = useState(false)
+  const [defectTitle, setDefectTitle] = useState('')
+  const [defectDescription, setDefectDescription] = useState('')
+  const [defectSeverity, setDefectSeverity] = useState<'minor' | 'major' | 'critical' | 'blocker'>('major')
+  const [defectPriority, setDefectPriority] = useState<Priority>('high')
+  const [defectReleaseBlocking, setDefectReleaseBlocking] = useState(false)
+  const [defectFormError, setDefectFormError] = useState('')
   const [caseQuery, setCaseQuery] = useState('')
   const [caseStatusFilter, setCaseStatusFilter] = useState<TestCaseStatus | 'all'>('all')
   const [casePriorityFilter, setCasePriorityFilter] = useState<Priority | 'all'>('all')
@@ -243,6 +253,10 @@ export function TestRunDetailPage() {
   const activeTestCase = activeResult
     ? testCases.find((item) => item.id === activeResult.testCaseId)
     : undefined
+  const linkedDefects = useMemo(
+    () => (activeResult ? defects.filter((defect) => activeResult.defectIds.includes(defect.id)) : []),
+    [activeResult, defects],
+  )
   const previousResult = activeResultIndex > 0 ? results[activeResultIndex - 1] : undefined
   const nextResult =
     activeResultIndex >= 0 && activeResultIndex < results.length - 1
@@ -324,6 +338,8 @@ export function TestRunDetailPage() {
       if (nextStep) {
         setActiveResultId(nextStep.id)
         setDrawerNotice('')
+        setIsCreatingDefect(false)
+        setDefectFormError('')
       } else {
         setDrawerNotice('마지막 테스트 케이스입니다. 테스트 실행 완료입니다.')
       }
@@ -343,12 +359,16 @@ export function TestRunDetailPage() {
     setActiveResultId(resultId)
     setDrawerNotice('')
     setIsEditingNote(false)
+    setIsCreatingDefect(false)
+    setDefectFormError('')
   }
 
   function closeResultDrawer() {
     setActiveResultId('')
     setDrawerNotice('')
     setIsEditingNote(false)
+    setIsCreatingDefect(false)
+    setDefectFormError('')
   }
 
   function openCasePickerDrawer() {
@@ -491,6 +511,78 @@ export function TestRunDetailPage() {
     }))
     if (!updated) return
     setIsEditingNote(false)
+  }
+
+  function startDefectCreate() {
+    if (!run || !activeResult || !activeTestCase) return
+    const statusLabel = activeResult.result === 'blocked' ? '차단' : '실패'
+    const contextLines = [
+      activeTestCase.description ? `테스트 케이스 설명: ${activeTestCase.description}` : '',
+      activeResult.note ? `실행 메모: ${activeResult.note}` : '',
+      `실행 결과: ${toLabel(activeResult.result)}`,
+      `테스트 실행: ${run.name}`,
+    ].filter(Boolean)
+
+    setDefectTitle(`${activeTestCase.title} ${statusLabel}`)
+    setDefectDescription(contextLines.join('\n'))
+    setDefectSeverity('major')
+    setDefectPriority(activeResult.result === 'blocked' ? 'high' : 'medium')
+    setDefectReleaseBlocking(activeResult.result === 'blocked')
+    setDefectFormError('')
+    setIsCreatingDefect(true)
+  }
+
+  function cancelDefectCreate() {
+    setIsCreatingDefect(false)
+    setDefectTitle('')
+    setDefectDescription('')
+    setDefectSeverity('major')
+    setDefectPriority('high')
+    setDefectReleaseBlocking(false)
+    setDefectFormError('')
+  }
+
+  async function saveDefectCreate() {
+    if (!run || !activeResult || !activeTestCase) return
+
+    const trimmedTitle = defectTitle.trim()
+    if (!trimmedTitle) {
+      setDefectFormError('결함 제목을 입력하세요.')
+      return
+    }
+
+    const created = await createDefect({
+      id: `df-${activeResult.id}-${activeTestCase.id}-${trimmedTitle}`,
+      workspaceId: workspace.id,
+      projectId: run.projectId,
+      title: trimmedTitle,
+      description: defectDescription.trim() || undefined,
+      status: 'open',
+      severity: defectSeverity,
+      priority: defectPriority,
+      linkedTestCaseIds: [activeTestCase.id],
+      linkedRunResultIds: [activeResult.id],
+      assignee: activeResult.executedBy ?? 'u-1',
+      releaseBlocking: defectReleaseBlocking,
+      retestStatus: 'not_ready',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      source: 'local',
+    })
+    clearDefectMessage()
+
+    if (!created) {
+      setDefectFormError('이슈 생성에 실패했습니다.')
+      return
+    }
+
+    setIsCreatingDefect(false)
+    setDefectTitle('')
+    setDefectDescription('')
+    setDefectSeverity('major')
+    setDefectPriority('high')
+    setDefectReleaseBlocking(false)
+    setDefectFormError('')
   }
 
   async function applyBulkResultStatus(nextStatus: TestResultStatus) {
@@ -1004,6 +1096,11 @@ export function TestRunDetailPage() {
                     >
                       <Badge tone={resultTone(result.result)}>{toLabel(result.result)}</Badge>
                     </button>
+                    {result.defectIds.length ? (
+                      <div className="mt-1">
+                        <Badge tone="red">{`결함 ${result.defectIds.length}개`}</Badge>
+                      </div>
+                    ) : null}
                   </td>
                   <td className="text-slate-600">{userName(result.executedBy)}</td>
                   <td className="text-slate-500">{formatDate(result.executedAt)}</td>
@@ -1611,6 +1708,116 @@ export function TestRunDetailPage() {
                           {activeResult.note ?? '메모가 없습니다.'}
                         </p>
                       )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-semibold text-slate-800">결함</h4>
+                        {(activeResult.result === 'failed' || activeResult.result === 'blocked') ? (
+                          <Button
+                            className="h-7 px-2 text-xs font-medium"
+                            variant="ghost"
+                            onClick={startDefectCreate}
+                          >
+                            결함 생성
+                          </Button>
+                        ) : null}
+                      </div>
+                      {linkedDefects.length ? (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {linkedDefects.map((defect) => (
+                            <Link
+                              key={defect.id}
+                              to={`/w/${workspace.id}/projects/${run.projectId}/defects/${defect.id}`}
+                              className="inline-flex"
+                            >
+                              <Badge tone={defect.releaseBlocking ? 'red' : 'amber'}>
+                                {defect.title}
+                              </Badge>
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-sm leading-6 text-slate-600">
+                          연결된 결함이 없습니다.
+                        </p>
+                      )}
+
+                      {isCreatingDefect ? (
+                        <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+                          <div className="space-y-3">
+                            <Input
+                              placeholder="결함 제목"
+                              value={defectTitle}
+                              onChange={(event) => setDefectTitle(event.target.value)}
+                            />
+                            <Textarea
+                              className="min-h-24"
+                              placeholder="결함 설명"
+                              value={defectDescription}
+                              onChange={(event) => setDefectDescription(event.target.value)}
+                            />
+                            <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr]">
+                              <Select
+                                value={defectSeverity}
+                                onChange={(event) =>
+                                  setDefectSeverity(
+                                    event.target.value as 'minor' | 'major' | 'critical' | 'blocker',
+                                  )
+                                }
+                              >
+                                <option value="minor">경미</option>
+                                <option value="major">중요</option>
+                                <option value="critical">긴급</option>
+                                <option value="blocker">차단</option>
+                              </Select>
+                              <Select
+                                value={defectPriority}
+                                onChange={(event) =>
+                                  setDefectPriority(event.target.value as Priority)
+                                }
+                              >
+                                <option value="low">낮음</option>
+                                <option value="medium">보통</option>
+                                <option value="high">높음</option>
+                                <option value="critical">긴급</option>
+                              </Select>
+                              <label className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700">
+                                <input
+                                  checked={defectReleaseBlocking}
+                                  className="h-4 w-4 rounded border-slate-300 text-slate-700"
+                                  type="checkbox"
+                                  onChange={(event) =>
+                                    setDefectReleaseBlocking(event.target.checked)
+                                  }
+                                />
+                                릴리즈 차단
+                              </label>
+                            </div>
+                            {defectFormError ? (
+                              <p className="text-sm text-rose-600">{defectFormError}</p>
+                            ) : null}
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                className="h-8 px-2 text-xs font-medium"
+                                variant="ghost"
+                                onClick={cancelDefectCreate}
+                              >
+                                취소
+                              </Button>
+                              <Button
+                                className="h-8 px-2 text-xs font-medium"
+                                variant="primary"
+                                onClick={() => {
+                                  void saveDefectCreate()
+                                }}
+                              >
+                                생성
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 )}

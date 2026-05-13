@@ -1,9 +1,70 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../db/prisma";
+import { HttpError } from "../../utils/httpError";
 
 const includeLinks = {
   testCases: true,
   runResults: true
 };
+
+function uniqueIds(values?: string[]) {
+  return Array.from(new Set((values ?? []).filter((item) => item.trim().length > 0)));
+}
+
+async function validateRelatedIds(
+  tx: Prisma.TransactionClient,
+  input: {
+    projectId: string;
+    testCaseIds?: string[];
+    runResultIds?: string[];
+  },
+) {
+  const testCaseIds = uniqueIds(input.testCaseIds);
+  const runResultIds = uniqueIds(input.runResultIds);
+
+  const [testCases, runResults] = await Promise.all([
+    testCaseIds.length
+      ? tx.testCase.findMany({
+          where: {
+            projectId: input.projectId,
+            id: { in: testCaseIds }
+          },
+          select: { id: true }
+        })
+      : [],
+    runResultIds.length
+      ? tx.testRunResult.findMany({
+          where: {
+            testRun: {
+              projectId: input.projectId
+            },
+            id: { in: runResultIds }
+          },
+          select: { id: true }
+        })
+      : []
+  ]);
+
+  const allowedTestCaseIds = new Set(testCases.map((item) => item.id));
+  const allowedRunResultIds = new Set(runResults.map((item) => item.id));
+
+  const missingTestCaseIds = testCaseIds.filter((id) => !allowedTestCaseIds.has(id));
+  const missingRunResultIds = runResultIds.filter((id) => !allowedRunResultIds.has(id));
+
+  if (missingTestCaseIds.length || missingRunResultIds.length) {
+    throw new HttpError(
+      400,
+      "MissingLinkedDefectTargets",
+      "연결하려는 테스트 케이스 또는 테스트 실행 결과를 찾을 수 없습니다.",
+      {
+        missingTestCaseIds,
+        missingRunResultIds
+      }
+    );
+  }
+
+  return { testCaseIds, runResultIds };
+}
 
 export const defectRepository = {
   listByProject(projectId: string) {
@@ -38,6 +99,12 @@ export const defectRepository = {
   ) {
     return prisma.$transaction(async (tx) => {
       const project = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
+      const relatedIds = await validateRelatedIds(tx, {
+        projectId,
+        testCaseIds: data.testCaseIds,
+        runResultIds: data.runResultIds
+      });
+
       const defect = await tx.defect.create({
         data: {
           workspaceId: project.workspaceId,
@@ -50,11 +117,11 @@ export const defectRepository = {
           assignee: data.assignee,
           releaseBlocking: data.releaseBlocking ?? false,
           retestStatus: data.retestStatus ?? "not_ready",
-          testCases: data.testCaseIds
-            ? { connect: data.testCaseIds.map((id) => ({ id })) }
+          testCases: relatedIds.testCaseIds.length
+            ? { connect: relatedIds.testCaseIds.map((id) => ({ id })) }
             : undefined,
-          runResults: data.runResultIds
-            ? { connect: data.runResultIds.map((id) => ({ id })) }
+          runResults: relatedIds.runResultIds.length
+            ? { connect: relatedIds.runResultIds.map((id) => ({ id })) }
             : undefined
         },
         include: includeLinks
@@ -90,25 +157,34 @@ export const defectRepository = {
       runResultIds?: string[];
     }
   ) {
-    return prisma.defect.update({
-      where: { id },
-      data: {
-        title: data.title,
-        description: data.description,
-        status: data.status,
-        severity: data.severity,
-        priority: data.priority,
-        assignee: data.assignee,
-        releaseBlocking: data.releaseBlocking,
-        retestStatus: data.retestStatus,
-        testCases: data.testCaseIds
-          ? { set: data.testCaseIds.map((testCaseId) => ({ id: testCaseId })) }
-          : undefined,
-        runResults: data.runResultIds
-          ? { set: data.runResultIds.map((resultId) => ({ id: resultId })) }
-          : undefined
-      },
-      include: includeLinks
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.defect.findUniqueOrThrow({ where: { id } });
+      const relatedIds = await validateRelatedIds(tx, {
+        projectId: existing.projectId,
+        testCaseIds: data.testCaseIds,
+        runResultIds: data.runResultIds
+      });
+
+      return tx.defect.update({
+        where: { id },
+        data: {
+          title: data.title,
+          description: data.description,
+          status: data.status,
+          severity: data.severity,
+          priority: data.priority,
+          assignee: data.assignee,
+          releaseBlocking: data.releaseBlocking,
+          retestStatus: data.retestStatus,
+          testCases: data.testCaseIds
+            ? { set: relatedIds.testCaseIds.map((testCaseId) => ({ id: testCaseId })) }
+            : undefined,
+          runResults: data.runResultIds
+            ? { set: relatedIds.runResultIds.map((resultId) => ({ id: resultId })) }
+            : undefined
+        },
+        include: includeLinks
+      });
     });
   },
 

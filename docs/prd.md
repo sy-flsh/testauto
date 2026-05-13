@@ -305,7 +305,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ## 8. 데이터 저장 방식
 
-현재 프론트엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으며, Test Case와 Test Run 계열 데이터는 API를 source of truth로 사용하고 localStorage는 fallback / migration backup으로 유지한다. Defect / QA Action 등 일부 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
+현재 프론트엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API, Defect API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으며, Test Case, Test Run, Defect 계열 데이터는 API를 source of truth로 사용하고 localStorage는 fallback / migration backup으로 유지한다. QA Action 등 일부 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
 
 ### 현재 저장 계층
 
@@ -1599,7 +1599,7 @@ Status: DONE
 
 ### Phase 6-3: 프론트엔드 Defect API 전환 및 실패/차단 결과 결함 생성
 
-Status: TODO
+Status: DONE
 
 목표:
 

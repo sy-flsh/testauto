@@ -15,6 +15,11 @@ export function DefectsPage() {
   const workspace = useCurrentWorkspace()
   const project = useCurrentProject()
   const defects = useDataStore((state) => state.defects)
+  const isLoadingDefects = useDataStore((state) => state.isLoadingDefects)
+  const hasLoadedDefects = useDataStore((state) => state.hasLoadedDefects)
+  const defectMessage = useDataStore((state) => state.defectMessage)
+  const defectMessageTone = useDataStore((state) => state.defectMessageTone)
+  const clearDefectMessage = useDataStore((state) => state.clearDefectMessage)
   const createDefect = useDataStore((state) => state.createDefect)
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
@@ -45,6 +50,31 @@ export function DefectsPage() {
           </Button>
         }
       />
+      {defectMessage ? (
+        <div
+          className={`mb-4 rounded-md border px-4 py-3 text-sm ${
+            defectMessageTone === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : 'border-amber-200 bg-amber-50 text-amber-800'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <p>{defectMessage}</p>
+            <button
+              className="text-xs font-medium text-slate-500 transition hover:text-slate-700"
+              type="button"
+              onClick={clearDefectMessage}
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {isLoadingDefects && !hasLoadedDefects ? (
+        <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          이슈 정보를 불러오는 중입니다.
+        </div>
+      ) : null}
       {isCreating && project ? (
         <div className="workspace-panel mb-4 p-4">
           <div className="grid gap-3 md:grid-cols-[1fr_160px_auto]">
@@ -73,9 +103,10 @@ export function DefectsPage() {
               <Button
                 variant="primary"
                 onClick={() => {
+                  void (async () => {
                   const trimmed = title.trim()
                   if (!trimmed) return
-                  createDefect({
+                    const created = await createDefect({
                     id: `df-${Date.now()}`,
                     workspaceId: workspace.id,
                     projectId: project.id,
@@ -89,10 +120,14 @@ export function DefectsPage() {
                     releaseBlocking: severity === 'critical' || severity === 'blocker',
                     retestStatus: 'not_ready',
                     createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                    source: 'local',
                   })
-                  setIsCreating(false)
-                  setTitle('')
-                  setSeverity('major')
+                    if (!created) return
+                    setIsCreating(false)
+                    setTitle('')
+                    setSeverity('major')
+                  })()
                 }}
               >
                 저장
