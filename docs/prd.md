@@ -1597,6 +1597,77 @@ Status: DONE
 - Test Plan과의 연결 유지 정책이 불명확하면 기존 요약 화면이 흔들릴 수 있다.
 - localStorage와 API/DB 저장소가 병행되는 동안 데이터 출처가 혼동될 수 있다.
 
+### Phase 6-3: 프론트엔드 Defect API 전환 및 실패/차단 결과 결함 생성
+
+Status: TODO
+
+목표:
+
+- Defect 목록/상세/생성/수정/삭제를 백엔드 API와 PostgreSQL DB 기준으로 전환한다.
+- Test Run Detail에서 실패/차단 Result를 기준으로 Defect를 생성할 수 있게 한다.
+- 생성된 Defect가 Test Case, Test Run, Test Run Result와 연결되도록 한다.
+- Command Center와 Dashboard가 Defect 데이터를 API 기준으로 반영한다.
+- API 실패 시 localStorage fallback은 임시 백업 용도로만 유지하고, 쓰기 실패를 조용히 숨기지 않는다.
+
+이번 Phase에서 구현할 범위:
+
+- Defect API client 추가
+- Defect DTO mapper 추가
+- Defect store를 API 기반으로 전환
+- Defects 목록/상세/생성/수정/삭제 API 연결
+- Test Run Detail에서 실패/차단 Result에 `결함 생성` 버튼 추가
+- 결함 생성 시 Test Case, Test Run, Test Run Result 연결
+- 생성된 Defect의 defectIds / 연결 관계를 Result와 화면에 반영
+- README.md에 실행/검증 방법 추가
+
+이번 Phase에서 제외할 범위:
+
+- 첨부파일 업로드
+- 자동 스크린샷
+- 외부 이슈트래커 연동
+- Jira 연동
+- 실시간 알림
+- 권한/인증
+- AI 결함 요약
+
+저장 정책:
+
+- API를 source of truth로 사용한다.
+- 읽기 실패 시 localStorage fallback은 임시 허용한다.
+- 쓰기 실패 시 조용히 성공처럼 보이지 않게 처리한다.
+- 실패 시 사용자에게 명확한 에러 메시지를 표시한다.
+
+전환 우선순위:
+
+1. Defect 목록 조회
+2. Defect 상세 조회
+3. Defect 생성
+4. Defect 수정
+5. Defect 상태 변경
+6. Defect 삭제
+7. Defect와 Test Case 연결
+8. Defect와 Test Run 연결
+9. Defect와 Test Run Result 연결
+10. 실패/차단 Result에서 Defect 생성
+11. 생성된 Defect를 Command Center와 Dashboard에 반영
+
+완료 기준:
+
+- Defect 목록이 API에서 로드된다.
+- Defect 생성/수정/삭제가 DB에 반영된다.
+- 실패/차단 Test Run Result에서 Defect를 생성할 수 있다.
+- 생성된 Defect가 Test Case, Test Run, Test Run Result와 연결된다.
+- 새로고침 후에도 Defect 연결이 유지된다.
+- Command Center와 Dashboard가 Defect 데이터를 정상 반영한다.
+- npm run build와 npm run lint가 통과한다.
+
+리스크:
+
+- Defect와 Result 연결이 누락되면 후속 조치 맥락이 끊길 수 있다.
+- localStorage와 DB가 병행되는 동안 Defect 출처가 혼동될 수 있다.
+- Test Run Detail에서 결함 생성 버튼이 실패/차단 결과에만 보여야 하므로 조건 렌더링이 중요하다.
+- Command Center/Dashboard 집계가 기존 mock/localStorage와 섞이면 품질 리스크 지표가 흔들릴 수 있다.
+
 ### Phase 7: 협업 기능
 
 Status: TODO
