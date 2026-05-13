@@ -966,13 +966,15 @@ export function TestRunDetailPage() {
                           event.stopPropagation()
                           beginSelectionDrag('results', result.id, isBulkSelected)
                         }}
-                        onClick={(event) => {
-                          event.stopPropagation()
+                        onChange={() => {
                           if (selectionDragRef.current.suppressClick) {
                             selectionDragRef.current.suppressClick = false
                             return
                           }
                           toggleSelectedResultId(result.id)
+                        }}
+                        onClick={(event) => {
+                          event.stopPropagation()
                         }}
                       />
                     </div>
@@ -1150,13 +1152,15 @@ export function TestRunDetailPage() {
                                     event.stopPropagation()
                                     beginSelectionDrag('add-cases', testCase.id, isSelected)
                                   }}
-                                  onClick={(event) => {
-                                    event.stopPropagation()
+                                  onChange={() => {
                                     if (selectionDragRef.current.suppressClick) {
                                       selectionDragRef.current.suppressClick = false
                                       return
                                     }
                                     toggleAddCaseSelection(testCase.id)
+                                  }}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
                                   }}
                                 />
                               </div>
@@ -1332,13 +1336,15 @@ export function TestRunDetailPage() {
                                     event.stopPropagation()
                                     beginSelectionDrag('remove-results', result.id, isSelected)
                                   }}
-                                  onClick={(event) => {
-                                    event.stopPropagation()
+                                  onChange={() => {
                                     if (selectionDragRef.current.suppressClick) {
                                       selectionDragRef.current.suppressClick = false
                                       return
                                     }
                                     toggleRemoveResultSelection(result.id)
+                                  }}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
                                   }}
                                 />
                               </div>
