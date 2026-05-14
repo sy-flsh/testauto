@@ -15,6 +15,7 @@ import {
   getDefect as apiGetDefect,
   listProjectDefects,
   toDefectMutationPayload,
+  toDefectUpdatePayload,
   updateDefect as apiUpdateDefect,
 } from '../features/defects/api'
 import type { Project } from '../features/projects/types'
@@ -887,7 +888,7 @@ export const useDataStore = create<DataState>()(
 
         try {
           const updated = markApiDefect(
-            await apiUpdateDefect(defectId, toDefectMutationPayload(next)),
+            await apiUpdateDefect(defectId, toDefectUpdatePayload(next)),
           )
 
           set((state) => ({

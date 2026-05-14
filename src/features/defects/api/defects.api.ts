@@ -1,6 +1,6 @@
 import { requestJson } from '../../../lib/api/http'
 import type { ApiResponse, DefectApiMutationPayload, DefectApiRecord } from './types'
-import { mapDefectFromApi, mapDefectToMutationPayload } from './mappers'
+import { mapDefectFromApi, mapDefectToMutationPayload, mapDefectToUpdatePayload } from './mappers'
 import type { Defect } from '../types'
 
 export async function listProjectDefects(projectId: string): Promise<Defect[]> {
@@ -56,4 +56,8 @@ export async function deleteDefect(defectId: string): Promise<void> {
 
 export function toDefectMutationPayload(defect: Defect): DefectApiMutationPayload {
   return mapDefectToMutationPayload(defect)
+}
+
+export function toDefectUpdatePayload(defect: Defect): DefectApiMutationPayload {
+  return mapDefectToUpdatePayload(defect)
 }

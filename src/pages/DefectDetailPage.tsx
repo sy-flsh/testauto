@@ -3,14 +3,23 @@ import { useEffect, useState } from 'react'
 import { useDataStore } from '../app/dataStore'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Input'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
+import { Textarea } from '../components/ui/Textarea'
+import { users } from '../data/mockData'
 import { DefectTestCasePicker } from '../features/defects/components/DefectTestCasePicker'
-import type { DefectStatus, RetestStatus } from '../features/defects/types'
+import type { DefectStatus, RetestStatus, Severity } from '../features/defects/types'
 import { useTestCaseStore } from '../features/test-cases/store'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel, userName } from '../lib/format'
+import type { Priority } from '../types/common'
+
+const defectStatuses: DefectStatus[] = ['open', 'in_progress', 'resolved', 'closed']
+const severities: Severity[] = ['minor', 'major', 'critical', 'blocker']
+const priorities: Priority[] = ['low', 'medium', 'high', 'critical']
+const retestStatuses: RetestStatus[] = ['not_ready', 'ready', 'passed', 'failed']
 
 export function DefectDetailPage() {
   const { defectId } = useParams()
@@ -30,10 +39,16 @@ export function DefectDetailPage() {
   const [isUpdating, setIsUpdating] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const defect = defects.find((item) => item.id === defectId)
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
   const [status, setStatus] = useState<DefectStatus>('open')
+  const [severity, setSeverity] = useState<Severity>('major')
+  const [priority, setPriority] = useState<Priority>('medium')
+  const [assignee, setAssignee] = useState('')
   const [retestStatus, setRetestStatus] = useState<RetestStatus>('not_ready')
   const [releaseBlocking, setReleaseBlocking] = useState(false)
   const [selectedTestCaseIds, setSelectedTestCaseIds] = useState<string[]>([])
+  const [formError, setFormError] = useState('')
 
   useEffect(() => {
     if (!defectId) return
@@ -82,14 +97,20 @@ export function DefectDetailPage() {
             <Button
               variant="primary"
               onClick={() => {
+                setTitle(defect.title)
+                setDescription(defect.description ?? '')
                 setStatus(defect.status)
+                setSeverity(defect.severity)
+                setPriority(defect.priority)
+                setAssignee(defect.assignee ?? '')
                 setRetestStatus(defect.retestStatus)
                 setReleaseBlocking(defect.releaseBlocking)
                 setSelectedTestCaseIds(defect.linkedTestCaseIds)
+                setFormError('')
                 setIsUpdating(true)
               }}
             >
-              상태 업데이트
+              결함 수정
             </Button>
           </div>
         }
@@ -116,53 +137,136 @@ export function DefectDetailPage() {
       ) : null}
       {isUpdating ? (
         <div className="workspace-panel mb-4 p-4">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-950">결함 수정</h2>
+              <p className="mt-1 text-sm text-slate-500">기본 정보, 상태, 재테스트 정보, 연결 테스트 케이스를 저장합니다.</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => setIsUpdating(false)}>
+                취소
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  void (async () => {
+                    const trimmedTitle = title.trim()
+                    if (!trimmedTitle) {
+                      setFormError('제목을 입력하세요.')
+                      return
+                    }
+                    if (
+                      !defectStatuses.includes(status) ||
+                      !severities.includes(severity) ||
+                      !priorities.includes(priority) ||
+                      !retestStatuses.includes(retestStatus)
+                    ) {
+                      setFormError('상태, 심각도, 우선순위를 허용된 값으로 선택하세요.')
+                      return
+                    }
+
+                    const updated = await updateDefect(defect.id, (current) => ({
+                      ...current,
+                      title: trimmedTitle,
+                      description: description.trim() || undefined,
+                      status,
+                      severity,
+                      priority,
+                      assignee: assignee || undefined,
+                      releaseBlocking,
+                      retestStatus,
+                      linkedTestCaseIds: selectedTestCaseIds,
+                    }))
+                    if (!updated) return
+                    setFormError('')
+                    setIsUpdating(false)
+                  })()
+                }}
+              >
+                변경사항 저장
+              </Button>
+            </div>
+          </div>
+          {formError ? (
+            <p className="mb-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{formError}</p>
+          ) : null}
           <div className="grid gap-4">
-            <div className="grid gap-3 md:grid-cols-[160px_180px_180px_auto]">
-              <Select value={status} onChange={(event) => setStatus(event.target.value as DefectStatus)}>
-                <option value="open">미해결</option>
-                <option value="in_progress">진행 중</option>
-                <option value="resolved">해결됨</option>
-                <option value="closed">종료</option>
-              </Select>
-              <Select
-                value={retestStatus}
-                onChange={(event) => setRetestStatus(event.target.value as RetestStatus)}
-              >
-                <option value="not_ready">준비 전</option>
-                <option value="ready">재테스트 대기</option>
-                <option value="passed">통과</option>
-                <option value="failed">실패</option>
-              </Select>
-              <Select
-                value={releaseBlocking ? 'yes' : 'no'}
-                onChange={(event) => setReleaseBlocking(event.target.value === 'yes')}
-              >
-                <option value="no">릴리즈 차단 아님</option>
-                <option value="yes">릴리즈 차단</option>
-              </Select>
-              <div className="flex gap-2 self-start">
-                <Button variant="secondary" onClick={() => setIsUpdating(false)}>
-                  취소
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    void (async () => {
-                      const updated = await updateDefect(defect.id, (current) => ({
-                        ...current,
-                        status,
-                        retestStatus,
-                        releaseBlocking,
-                        linkedTestCaseIds: selectedTestCaseIds,
-                      }))
-                      if (!updated) return
-                      setIsUpdating(false)
-                    })()
-                  }}
+            <div className="grid gap-3">
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                제목
+                <Input value={title} onChange={(event) => setTitle(event.target.value)} />
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                설명
+                <Textarea value={description} onChange={(event) => setDescription(event.target.value)} />
+              </label>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                상태
+                <Select value={status} onChange={(event) => setStatus(event.target.value as DefectStatus)}>
+                  <option value="open">미해결</option>
+                  <option value="in_progress">진행 중</option>
+                  <option value="resolved">해결됨</option>
+                  <option value="closed">종료</option>
+                </Select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                심각도
+                <Select value={severity} onChange={(event) => setSeverity(event.target.value as Severity)}>
+                  <option value="minor">경미</option>
+                  <option value="major">중요</option>
+                  <option value="critical">긴급</option>
+                  <option value="blocker">차단</option>
+                </Select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                우선순위
+                <Select value={priority} onChange={(event) => setPriority(event.target.value as Priority)}>
+                  <option value="low">낮음</option>
+                  <option value="medium">보통</option>
+                  <option value="high">높음</option>
+                  <option value="critical">긴급</option>
+                </Select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                담당자
+                <Input
+                  list="defect-assignee-options"
+                  placeholder="담당자 ID 또는 이름"
+                  value={assignee}
+                  onChange={(event) => setAssignee(event.target.value)}
+                />
+                <datalist id="defect-assignee-options">
+                  {users.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </datalist>
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                릴리즈 차단 여부
+                <Select
+                  value={releaseBlocking ? 'yes' : 'no'}
+                  onChange={(event) => setReleaseBlocking(event.target.value === 'yes')}
                 >
-                  저장
-                </Button>
-              </div>
+                  <option value="no">릴리즈 차단 아님</option>
+                  <option value="yes">릴리즈 차단</option>
+                </Select>
+              </label>
+              <label className="grid gap-1 text-sm font-medium text-slate-700">
+                재테스트 상태
+                <Select
+                  value={retestStatus}
+                  onChange={(event) => setRetestStatus(event.target.value as RetestStatus)}
+                >
+                  <option value="not_ready">준비 전</option>
+                  <option value="ready">재테스트 대기</option>
+                  <option value="passed">통과</option>
+                  <option value="failed">실패</option>
+                </Select>
+              </label>
             </div>
             <DefectTestCasePicker
               className="border-t border-slate-100 pt-4"

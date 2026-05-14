@@ -1,11 +1,6 @@
 import type { Defect } from '../types'
 import type { DefectApiMutationPayload, DefectApiRecord } from './types'
 
-function normalizeText(value?: string | null) {
-  const next = value?.trim()
-  return next ? next : undefined
-}
-
 function mapSeverityFromApi(severity: DefectApiRecord['severity']): Defect['severity'] {
   if (severity === 'low') return 'minor'
   if (severity === 'medium') return 'major'
@@ -53,14 +48,29 @@ export function mapDefectToMutationPayload(defect: Defect): DefectApiMutationPay
   const severity = mapSeverityToApi(defect.severity)
   return {
     title: defect.title.trim(),
-    description: normalizeText(defect.description),
+    description: defect.description?.trim() ?? '',
     status: defect.status,
     severity: severity ?? 'medium',
     priority: defect.priority,
-    assignee: normalizeText(defect.assignee),
-    releaseBlocking: defect.releaseBlocking || defect.severity === 'blocker',
+    assignee: defect.assignee?.trim() ?? '',
+    releaseBlocking: defect.releaseBlocking,
     retestStatus: defect.retestStatus,
     testCaseIds: [...new Set(defect.linkedTestCaseIds.filter(Boolean))],
     runResultIds: [...new Set(defect.linkedRunResultIds.filter(Boolean))],
+  }
+}
+
+export function mapDefectToUpdatePayload(defect: Defect): DefectApiMutationPayload {
+  const payload = mapDefectToMutationPayload(defect)
+  return {
+    title: payload.title,
+    description: payload.description,
+    status: payload.status,
+    severity: payload.severity,
+    priority: payload.priority,
+    assignee: payload.assignee,
+    releaseBlocking: payload.releaseBlocking,
+    retestStatus: payload.retestStatus,
+    testCaseIds: payload.testCaseIds,
   }
 }
