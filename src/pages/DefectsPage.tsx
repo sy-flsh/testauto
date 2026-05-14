@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
+import { DefectTestCasePicker } from '../features/defects/components/DefectTestCasePicker'
 import { useCurrentProject } from '../hooks/useCurrentProject'
 import { useCurrentWorkspace } from '../hooks/useCurrentWorkspace'
 import { formatDate, toLabel, userName } from '../lib/format'
@@ -26,6 +27,7 @@ export function DefectsPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [title, setTitle] = useState('')
   const [severity, setSeverity] = useState('major')
+  const [selectedTestCaseIds, setSelectedTestCaseIds] = useState<string[]>([])
 
   const rows = useMemo(
     () =>
@@ -44,7 +46,13 @@ export function DefectsPage() {
         title="이슈"
         description="실패한 실행 결과와 연결된 이슈를 추적합니다."
         actions={
-          <Button variant="primary" onClick={() => setIsCreating(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setSelectedTestCaseIds([])
+              setIsCreating(true)
+            }}
+          >
             <Plus size={16} />
             새 이슈
           </Button>
@@ -96,6 +104,7 @@ export function DefectsPage() {
                   setIsCreating(false)
                   setTitle('')
                   setSeverity('major')
+                  setSelectedTestCaseIds([])
                 }}
               >
                 취소
@@ -104,29 +113,30 @@ export function DefectsPage() {
                 variant="primary"
                 onClick={() => {
                   void (async () => {
-                  const trimmed = title.trim()
-                  if (!trimmed) return
+                    const trimmed = title.trim()
+                    if (!trimmed) return
                     const created = await createDefect({
-                    id: `df-${Date.now()}`,
-                    workspaceId: workspace.id,
-                    projectId: project.id,
-                    title: trimmed,
-                    status: 'open',
-                    severity: severity as 'minor' | 'major' | 'critical' | 'blocker',
-                    priority: severity === 'minor' ? 'medium' : 'high',
-                    linkedTestCaseIds: [],
-                    linkedRunResultIds: [],
-                    assignee: 'u-1',
-                    releaseBlocking: severity === 'critical' || severity === 'blocker',
-                    retestStatus: 'not_ready',
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString(),
-                    source: 'local',
-                  })
+                      id: `df-${Date.now()}`,
+                      workspaceId: workspace.id,
+                      projectId: project.id,
+                      title: trimmed,
+                      status: 'open',
+                      severity: severity as 'minor' | 'major' | 'critical' | 'blocker',
+                      priority: severity === 'minor' ? 'medium' : 'high',
+                      linkedTestCaseIds: selectedTestCaseIds,
+                      linkedRunResultIds: [],
+                      assignee: 'u-1',
+                      releaseBlocking: severity === 'critical' || severity === 'blocker',
+                      retestStatus: 'not_ready',
+                      createdAt: new Date().toISOString(),
+                      updatedAt: new Date().toISOString(),
+                      source: 'local',
+                    })
                     if (!created) return
                     setIsCreating(false)
                     setTitle('')
                     setSeverity('major')
+                    setSelectedTestCaseIds([])
                   })()
                 }}
               >
@@ -134,6 +144,13 @@ export function DefectsPage() {
               </Button>
             </div>
           </div>
+          <DefectTestCasePicker
+            className="mt-4 border-t border-slate-100 pt-4"
+            projectId={project.id}
+            selectedIds={selectedTestCaseIds}
+            onChange={setSelectedTestCaseIds}
+            compact
+          />
         </div>
       ) : null}
       <div className="mb-3 flex flex-col gap-2 rounded-lg border border-slate-200/70 bg-white p-3 shadow-[0_1px_1px_rgba(15,23,42,0.025)] md:flex-row">
@@ -165,6 +182,11 @@ export function DefectsPage() {
                 <Badge tone={defect.status === 'open' ? 'red' : 'blue'}>{toLabel(defect.status)}</Badge>
                 <Badge tone={defect.severity === 'critical' || defect.severity === 'blocker' ? 'red' : 'amber'}>
                   {toLabel(defect.severity)}
+                </Badge>
+                <Badge tone={defect.linkedTestCaseIds.length > 0 ? 'blue' : 'gray'}>
+                  {defect.linkedTestCaseIds.length > 0
+                    ? `테스트 케이스 ${defect.linkedTestCaseIds.length}개`
+                    : '연결 없음'}
                 </Badge>
               </div>
             </div>

@@ -1,10 +1,11 @@
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useDataStore } from '../app/dataStore'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Select } from '../components/ui/Select'
+import { DefectTestCasePicker } from '../features/defects/components/DefectTestCasePicker'
 import type { DefectStatus, RetestStatus } from '../features/defects/types'
 import { useTestCaseStore } from '../features/test-cases/store'
 import { useCurrentProject } from '../hooks/useCurrentProject'
@@ -32,6 +33,7 @@ export function DefectDetailPage() {
   const [status, setStatus] = useState<DefectStatus>('open')
   const [retestStatus, setRetestStatus] = useState<RetestStatus>('not_ready')
   const [releaseBlocking, setReleaseBlocking] = useState(false)
+  const [selectedTestCaseIds, setSelectedTestCaseIds] = useState<string[]>([])
 
   useEffect(() => {
     if (!defectId) return
@@ -50,7 +52,9 @@ export function DefectDetailPage() {
     return <Navigate to={`/w/${workspace.id}/projects/${project?.id}/defects`} replace />
   }
 
-  const linkedCases = testCases.filter((item) => defect.linkedTestCaseIds.includes(item.id))
+  const linkedCases = defect
+    ? testCases.filter((item) => defect.linkedTestCaseIds.includes(item.id))
+    : []
 
   return (
     <section>
@@ -81,6 +85,7 @@ export function DefectDetailPage() {
                 setStatus(defect.status)
                 setRetestStatus(defect.retestStatus)
                 setReleaseBlocking(defect.releaseBlocking)
+                setSelectedTestCaseIds(defect.linkedTestCaseIds)
                 setIsUpdating(true)
               }}
             >
@@ -111,36 +116,34 @@ export function DefectDetailPage() {
       ) : null}
       {isUpdating ? (
         <div className="workspace-panel mb-4 p-4">
-          <div className="grid gap-3 md:grid-cols-[160px_180px_180px_auto]">
-            <Select
-              value={status}
-              onChange={(event) => setStatus(event.target.value as DefectStatus)}
-            >
-              <option value="open">미해결</option>
-              <option value="in_progress">진행 중</option>
-              <option value="resolved">해결됨</option>
-              <option value="closed">종료</option>
-            </Select>
-            <Select
-              value={retestStatus}
-              onChange={(event) => setRetestStatus(event.target.value as RetestStatus)}
-            >
-              <option value="not_ready">준비 전</option>
-              <option value="ready">재테스트 대기</option>
-              <option value="passed">통과</option>
-              <option value="failed">실패</option>
-            </Select>
-            <Select
-              value={releaseBlocking ? 'yes' : 'no'}
-              onChange={(event) => setReleaseBlocking(event.target.value === 'yes')}
-            >
-              <option value="no">릴리즈 차단 아님</option>
-              <option value="yes">릴리즈 차단</option>
-            </Select>
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setIsUpdating(false)}>
-                취소
-              </Button>
+          <div className="grid gap-4">
+            <div className="grid gap-3 md:grid-cols-[160px_180px_180px_auto]">
+              <Select value={status} onChange={(event) => setStatus(event.target.value as DefectStatus)}>
+                <option value="open">미해결</option>
+                <option value="in_progress">진행 중</option>
+                <option value="resolved">해결됨</option>
+                <option value="closed">종료</option>
+              </Select>
+              <Select
+                value={retestStatus}
+                onChange={(event) => setRetestStatus(event.target.value as RetestStatus)}
+              >
+                <option value="not_ready">준비 전</option>
+                <option value="ready">재테스트 대기</option>
+                <option value="passed">통과</option>
+                <option value="failed">실패</option>
+              </Select>
+              <Select
+                value={releaseBlocking ? 'yes' : 'no'}
+                onChange={(event) => setReleaseBlocking(event.target.value === 'yes')}
+              >
+                <option value="no">릴리즈 차단 아님</option>
+                <option value="yes">릴리즈 차단</option>
+              </Select>
+              <div className="flex gap-2 self-start">
+                <Button variant="secondary" onClick={() => setIsUpdating(false)}>
+                  취소
+                </Button>
                 <Button
                   variant="primary"
                   onClick={() => {
@@ -150,6 +153,7 @@ export function DefectDetailPage() {
                         status,
                         retestStatus,
                         releaseBlocking,
+                        linkedTestCaseIds: selectedTestCaseIds,
                       }))
                       if (!updated) return
                       setIsUpdating(false)
@@ -159,19 +163,40 @@ export function DefectDetailPage() {
                   저장
                 </Button>
               </div>
+            </div>
+            <DefectTestCasePicker
+              className="border-t border-slate-100 pt-4"
+              projectId={project?.id}
+              selectedIds={selectedTestCaseIds}
+              onChange={setSelectedTestCaseIds}
+              compact
+            />
           </div>
         </div>
       ) : null}
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
         <div className="workspace-panel p-5">
-          <h2 className="text-base font-semibold text-slate-950">연결된 테스트 케이스</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-semibold text-slate-950">연결된 테스트 케이스</h2>
+            <Badge tone={linkedCases.length > 0 ? 'blue' : 'gray'}>
+              {linkedCases.length > 0 ? `테스트 케이스 ${linkedCases.length}개` : '연결 없음'}
+            </Badge>
+          </div>
           <div className="mt-4 space-y-3">
-            {linkedCases.map((testCase) => (
-              <div key={testCase.id} className="workspace-panel-muted p-3">
-                <p className="font-medium text-slate-950">{testCase.title}</p>
-                <p className="mt-1 text-sm text-slate-500">{testCase.description}</p>
-              </div>
-            ))}
+            {linkedCases.length > 0 ? (
+              linkedCases.map((testCase) => (
+                <Link
+                  key={testCase.id}
+                  to={`/w/${workspace.id}/projects/${project?.id}/test-cases/${testCase.id}`}
+                  className="workspace-panel-muted block p-3 transition hover:border-slate-300 hover:bg-slate-50"
+                >
+                  <p className="font-medium text-slate-950">{testCase.title}</p>
+                  <p className="mt-1 text-sm text-slate-500">{testCase.description}</p>
+                </Link>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500">연결된 테스트 케이스가 없습니다.</p>
+            )}
           </div>
         </div>
         <aside className="workspace-panel p-5">
