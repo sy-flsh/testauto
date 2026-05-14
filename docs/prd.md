@@ -2,9 +2,9 @@
 
 ## 1. 제품 개요
 
-TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크스페이스다. 단순 테스트 케이스 저장소가 아니라, 워크스페이스와 프로젝트 단위로 테스트 케이스, 테스트 실행, 결함, QA 액션, 릴리즈 리스크를 한 곳에서 확인하고 관리하는 것을 목표로 한다.
+TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크스페이스다. 단순 테스트 케이스 저장소가 아니라, 워크스페이스와 프로젝트 단위로 테스트 케이스, 테스트 실행, 결함(Defect), QA 액션, 릴리즈 리스크를 한 곳에서 확인하고 관리하는 것을 목표로 한다.
 
-현재 제품은 React, TypeScript, Vite, Tailwind CSS 기반의 프론트엔드 MVP다. 백엔드 초안은 추가되어 있으며 AI 테스트 케이스 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있다. 인증은 아직 없으며, 나머지 도메인과 백업 데이터는 mock data와 localStorage 기반 상태 저장으로 주요 사용 흐름을 검증한다.
+현재 제품은 React, TypeScript, Vite, Tailwind CSS 기반의 프론트엔드 MVP다. 백엔드 초안은 추가되어 있으며 AI 테스트 케이스 초안 생성 API와 Test Case CRUD API가 프론트엔드와 연결되어 있다. 인증은 아직 없으며, Test Case, Test Run, Test Run Result, Defect는 API/DB 기반으로 동작하고 localStorage는 fallback / backup snapshot 또는 migration 용도로 남아 있다. QA Action과 일부 보조 흐름은 여전히 mock data와 localStorage 기반으로 주요 사용 흐름을 검증한다.
 
 제품 정의:
 
@@ -57,9 +57,9 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 ### 대시보드
 
 - 프로젝트 기준 QA 현황 표시
-- 테스트 케이스 수, 테스트 실행 수, 미해결 이슈 수, 통과율 표시
+- 테스트 케이스 수, 테스트 실행 수, 미해결 결함 수, 통과율 표시
 - 실행 결과 차트 표시
-- 최근 테스트 케이스/이슈 활동 표시
+- 최근 테스트 케이스/결함 활동 표시
 - 테스트 실행 목록 요약 표시
 
 ### QA 운영 보드
@@ -121,26 +121,34 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - Test Run Detail의 실행 결과 목록 상단에 케이스 추가/삭제 버튼이 있다.
 - Test Run Detail의 케이스 추가/삭제 drawer에서는 검색, 상태/우선순위 필터, 체크박스 드래그 다중 선택을 사용할 수 있다.
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있다.
+- Test Run Detail의 overlay runner drawer는 resizable하며, failed/blocked Result에서만 `결함 생성` 보조 액션을 표시하고 passed/skipped/untested에는 숨기거나 비활성화한다.
+- Test Run Detail의 결과 행에는 연결된 결함 수를 Badge로 표시한다.
+- 결함 생성 시 Test Case, Test Run, Test Run Result가 함께 연결된다.
+- 결과 상태 변경은 drawer 내부와 작은 bulk action bar에서 수행하고, 목록은 Badge 표시 중심으로 유지한다.
+- drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동한다.
+- 마지막 테스트 케이스에서 결과를 변경하면 완료 안내를 유지한다.
 - drawer에서 메모를 수정하고 즉시 저장할 수 있다.
-- 테스트 실행과 테스트 실행 결과는 아직 localStorage 기반 저장으로 동작한다.
+- Test Run과 Test Run Result는 API/DB 기반으로 동작하고 localStorage는 fallback / backup snapshot으로 유지한다.
 
-### 이슈
+### 결함(Defect)
 
-- 이슈 목록 조회
+> UI 화면명은 현재 코드에서 `이슈`로 표시될 수 있으나, 문서상의 도메인 용어는 `결함(Defect)`으로 통일한다.
+
+- 결함 목록 조회
 - 검색어, 상태 필터
-- 이슈 생성
-- 이슈 상세 조회
+- 결함 생성
+- 결함 상세 조회
 - 상태 업데이트
 - 재테스트 상태 업데이트
 - 릴리즈 차단 여부 업데이트
 - 상태, 심각도, 우선순위, 담당자, 생성일 표시
 - 연결된 테스트 케이스 표시
-- 이슈 변경 사항 localStorage 저장
+- 결함 변경 사항 API 저장, localStorage backup snapshot 유지
 
 ### 검색
 
 - 워크스페이스 통합 검색
-- 프로젝트, 테스트 케이스, 테스트 실행, 이슈, QA 액션 검색
+- 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션 검색
 - 생성/수정된 localStorage 기반 데이터 검색 반영
 
 ### 설정
@@ -183,7 +191,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 워크스페이스 삭제
 - 테스트 실행 수정/삭제
 - 테스트 실행 결과 수정/삭제
-- 이슈 삭제
+- 결함 삭제
 - QA 액션 생성/수정/완료/보류
 - QA 액션 localStorage 저장
 - 코멘트/멘션/알림
@@ -235,7 +243,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 역할:
 
 - 전체 QA 지표와 흐름을 확인한다.
-- 프로젝트 기준 테스트 케이스, 실행, 이슈, 통과율을 확인한다.
+- 프로젝트 기준 테스트 케이스, 실행, 결함, 통과율을 확인한다.
 
 ### 프로젝트
 
@@ -273,7 +281,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 테스트 실행 세션을 생성하고 결과를 추가한다.
 - 실행 결과별 상태와 메모를 확인한다.
 
-### 이슈
+### 결함(Defect)
 
 경로:
 
@@ -282,7 +290,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 역할:
 
-- 실패한 실행 결과와 연결된 이슈를 추적한다.
+- 실패한 실행 결과와 연결된 결함을 추적한다.
 - 상태, 심각도, 우선순위, 재테스트 상태, 릴리즈 차단 여부를 관리한다.
 
 ### 검색
@@ -291,7 +299,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 역할:
 
-- 워크스페이스 내 테스트 자산과 QA 액션을 통합 검색한다.
+- 워크스페이스 내 테스트 자산과 결함, QA 액션을 통합 검색한다.
 
 ### 설정
 
@@ -305,7 +313,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 
 ## 8. 데이터 저장 방식
 
-현재 프론트엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API, Defect API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으며, Test Case, Test Run, Defect 계열 데이터는 API를 source of truth로 사용하고 localStorage는 fallback / migration backup으로 유지한다. QA Action 등 일부 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
+현재 프론트엔드는 AI 테스트 케이스 초안 생성 API, Test Case CRUD API, Test Run / Test Run Result API, Defect API가 백엔드와 연결되어 있다. `backend/`에는 Node.js + Express + TypeScript + Prisma + PostgreSQL 기반 백엔드 초안이 추가되어 있으며, Test Case, Test Run, Test Run Result, Defect는 API를 source of truth로 사용하고 localStorage는 fallback / backup snapshot 또는 migration 용도로 유지한다. QA Action 등 일부 저장 흐름은 여전히 mock data와 localStorage 기반으로 동작한다.
 
 ### 현재 저장 계층
 
@@ -315,13 +323,13 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
   - TestCase CRUD 저장 흐름의 source of truth는 API이며, localStorage는 fallback / migration backup으로 유지한다.
 - `src/data/mockData.ts`
   - 초기 mock data를 제공한다.
-  - QA 액션과 일부 관계 데이터의 기준 데이터로 사용된다.
+  - QA 액션과 일부 보조 관계 데이터의 기준 데이터로 사용된다.
 - `src/features/test-cases/store.ts`
   - 테스트 케이스 전용 API 우선 store.
   - 저장 key: `testops-mvp:test-cases:v1`
 - `src/app/dataStore.ts`
-  - 워크스페이스, 사용자, 프로젝트, 테스트 실행, 테스트 실행 결과, 이슈를 관리한다.
-  - Test Run / Test Run Result는 API 우선 저장, localStorage는 backup snapshot으로 유지한다.
+  - 워크스페이스, 사용자, 프로젝트, 테스트 실행, 테스트 실행 결과, 결함을 관리한다.
+  - Test Run / Test Run Result / Defect는 API 우선 저장, localStorage는 backup snapshot으로 유지한다.
   - Zustand persist 기반으로 localStorage에 저장한다.
   - 저장 key: `testops-data-store`
 - `src/app/store.ts`
@@ -333,7 +341,7 @@ TestOps Workspace는 QA 팀과 개발자가 함께 사용하는 QA 운영 워크
 - 프론트엔드 서버 동기화가 없다.
 - 사용자별 데이터 분리가 없다.
 - localStorage 데이터 스키마 마이그레이션이 제한적이다.
-- QA 액션은 아직 생성/수정/상태 변경이 가능한 저장 모델로 분리되지 않았다.
+- QA 액션은 아직 생성/수정/상태 변경이 가능한 API-first 저장 모델로 분리되지 않았다.
 
 ## 9. 기능 요구사항
 
@@ -1037,7 +1045,9 @@ fallback 처리:
 - Test Run Detail의 편집 버튼은 별도 Test Run 편집 페이지로 이동해야 하며, 해당 페이지에서 테스트 실행명, 설명/메모, 상태를 편집하고 삭제할 수 있어야 한다.
 - Test Run Detail의 실행 결과 목록 상단에 케이스 추가/삭제 버튼을 제공한다.
 - 케이스 추가/삭제 drawer에서는 검색, 상태/우선순위 필터, 체크박스 드래그 다중 선택을 사용할 수 있다.
-- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열려야 한다.
+- Test Run Detail에서 테스트 케이스명 또는 행을 클릭하면 오른쪽 overlay runner drawer가 열린다.
+- overlay runner drawer는 resizable하며, failed/blocked Result에서만 `결함 생성` 보조 액션을 표시한다.
+- Test Run Detail의 결과 행에는 연결된 결함 수를 Badge로 표시한다.
 - Test Run Detail에서 여러 결과를 선택해 결과 상태를 일괄 변경할 수 있어야 한다.
 - 결과 상태 변경은 drawer 내부와 작은 bulk action bar에서 수행하고, 목록은 Badge 표시 중심으로 유지해야 한다.
 - drawer에서 결과 상태를 변경하면 다음 테스트 케이스로 자동 이동해야 한다.
@@ -1045,6 +1055,8 @@ fallback 처리:
 - drawer 하단에는 테스트 케이스 상세보기 보조 버튼이 있어야 한다.
 - drawer에서 테스트 케이스 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있어야 한다.
 - drawer에서 메모를 수정하고 즉시 저장할 수 있어야 한다.
+- Test Run과 Test Run Result는 API/DB 기반으로 동작하고 localStorage는 fallback / backup snapshot으로 유지한다.
+- localStorage 전용 테스트 케이스는 Test Run 생성 선택 대상에서 제외되고 `DB 동기화 필요`로 표시된다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작은 변경되지 않아야 한다.
 
 데이터 요구사항:
@@ -1098,7 +1110,7 @@ fallback 처리:
 - drawer 하단의 테스트 케이스 상세보기 보조 버튼으로 Test Case Detail 페이지로 이동한다.
 - drawer에서 사전조건, 테스트 절차, 기대 결과, 메모를 확인할 수 있고 메모를 즉시 저장할 수 있다.
 - 기존 Test Case CRUD, Search, Dashboard, Command Center, AI Generator 동작이 유지된다.
-- 새로고침 후 localStorage 기반 TestRun/TestRunResult 데이터가 유지된다.
+- 새로고침 후 API/DB 기반 TestRun/TestRunResult 데이터가 유지된다.
 
 테스트 시나리오:
 
@@ -1138,17 +1150,17 @@ fallback 처리:
 - 인증/권한 도입 후 프로젝트 접근 권한과 테스트 케이스 실행 권한을 확인해야 한다.
 - 대량 테스트 케이스 선택 시 pagination 또는 서버 필터링을 고려한다.
 
-### 이슈
+### 결함(Defect)
 
 - 사용자는 이슈를 생성할 수 있어야 한다.
-- 사용자는 이슈 상태를 업데이트할 수 있어야 한다.
+- 사용자는 결함 상태를 업데이트할 수 있어야 한다.
 - 사용자는 재테스트 상태를 업데이트할 수 있어야 한다.
 - 사용자는 릴리즈 차단 여부를 업데이트할 수 있어야 한다.
 - 이슈에는 상태, 심각도, 우선순위, 담당자, 생성일이 표시되어야 한다.
 
 ### 검색
 
-- 사용자는 워크스페이스 내 프로젝트, 테스트 케이스, 테스트 실행, 이슈, QA 액션을 검색할 수 있어야 한다.
+- 사용자는 워크스페이스 내 프로젝트, 테스트 케이스, 테스트 실행, 결함, QA 액션을 검색할 수 있어야 한다.
 - localStorage에 생성/수정된 데이터가 검색 결과에 반영되어야 한다.
 
 ### 설정
@@ -1164,7 +1176,7 @@ fallback 처리:
 
 - 브라우저 localStorage에 흩어진 데이터를 서버 DB에 저장한다.
 - 워크스페이스/프로젝트 단위 QA 데이터를 여러 사용자와 환경에서 일관되게 조회할 수 있는 기반을 만든다.
-- 테스트 케이스, 테스트 절차, 테스트 실행, 실행 결과, 이슈, QA 액션의 관계를 DB 모델로 안정적으로 관리한다.
+- 테스트 케이스, 테스트 절차, 테스트 실행, 실행 결과, 결함, QA 액션의 관계를 DB 모델로 안정적으로 관리한다.
 - Dashboard, Command Center, Search가 브라우저별 상태가 아니라 서버 데이터 기준으로 동작할 수 있게 한다.
 - 향후 실제 OpenAI API 연동 시 API Key, 요청 검증, 사용량 제한, 생성 이력 저장을 프론트엔드 밖에서 처리할 수 있는 기반을 만든다.
 
@@ -1205,9 +1217,9 @@ Prisma ORM을 사용하는 이유:
 - TestRun
   - 테스트 실행 세션, 이름, 상태, 시작일, 완료일, 생성자를 저장한다.
 - TestRunResult
-  - 테스트 실행별 케이스 결과, 결과 상태, 실행자, 실행일, 메모, triage 상태, 차단 사유, 연결 이슈를 저장한다.
+  - 테스트 실행별 케이스 결과, 결과 상태, 실행자, 실행일, 메모, triage 상태, 차단 사유, 연결 결함을 저장한다.
 - Defect
-  - 이슈 제목, 설명, 상태, 심각도, 우선순위, 담당자, 릴리즈 차단 여부, 재테스트 상태, 연결 테스트 케이스를 저장한다.
+  - 결함 제목, 설명, 상태, 심각도, 우선순위, 담당자, 릴리즈 차단 여부, 재테스트 상태, 연결 테스트 케이스를 저장한다.
 - QualityAction
   - QA 운영 액션, 유형, 제목, 설명, 상태, 우선순위, 담당자, 원본 타입/ID, 기한, 생성일을 저장한다.
 - ActivityEvent
@@ -1357,7 +1369,7 @@ Status: Completed
 - QA 운영 보드
 - 테스트 케이스 목록/상세
 - 테스트 실행 목록/상세
-- 이슈 목록/상세
+- 결함 목록/상세
 - 통합 검색
 - mock data 기반 관계 표현
 
@@ -1372,8 +1384,8 @@ Status: Partially Completed
 - 테스트 실행 생성 시 테스트 케이스 선택
 - 선택된 테스트 케이스 기반 Test Run Result 초안 자동 생성
 - 테스트 실행 결과 추가
-- 이슈 생성
-- 이슈 상태 업데이트
+- 결함 생성
+- 결함 상태 업데이트
 - 워크스페이스 생성/수정
 - 프로젝트 생성
 - 사용자 프로필 수정
@@ -1384,7 +1396,7 @@ TODO:
 - 프로젝트 수정/삭제
 - 테스트 실행 수정/삭제
 - 테스트 실행 결과 수정/삭제
-- 이슈 삭제
+- 결함 삭제
 - QA 액션 생성/수정/상태 변경
 - `.xlsx` 직접 업로드
 - 필터 프리셋 저장
@@ -1459,7 +1471,7 @@ Status: Partially Completed
 - 테스트 절차 API
 - 테스트 실행 API
 - 테스트 실행 결과 API
-- 이슈 API
+- 결함 API
 - QA 액션 API
 - ActivityEvent API
 - Search API 초안
@@ -1500,7 +1512,7 @@ Status: Partially Completed
 - 인증/권한
 - 전체 도메인 API 전환
 - OpenAI API 변경
-- Test Run / Test Result / Test Plan / Defect API 전환
+- Test Run / Test Result / Defect API 전환
 - 배포 환경 설정
 
 전환 우선순위:
@@ -1510,7 +1522,7 @@ Status: Partially Completed
 3. Test Case 수정
 4. Test Case 삭제
 5. Search / Dashboard 반영
-6. 이후 Test Run, Test Result, Test Plan, Defect 순서로 확장
+6. 이후 Test Plan을 포함한 남은 도메인으로 확장
 
 완료 기준:
 
@@ -1537,7 +1549,6 @@ Status: DONE
 - Test Run 목록/상세/생성/수정/삭제를 백엔드 API와 PostgreSQL DB 기준으로 전환한다.
 - Test Run 생성 시 선택된 Test Case 기준으로 TestRunResult를 함께 생성한다.
 - Test Run Detail에서 결과 상태 변경, 일괄 상태 변경, 케이스 추가/삭제, runner drawer 편집 흐름을 API 기반으로 유지한다.
-- Test Plan에서 Test Run 생성 시 연결된 Test Run 요약과 연결 관계를 유지한다.
 - API 실패 시 localStorage fallback은 임시 백업 용도로만 유지하고, 쓰기 실패를 조용히 숨기지 않는다.
 
 이번 Phase에서 구현할 범위:
@@ -1574,7 +1585,7 @@ Status: DONE
 7. Test Run Detail에서 Result 상태 변경
 8. Test Run Result 일괄 상태 변경
 9. 기존 Test Run에 Test Case 추가/삭제
-10. Test Plan에서 Test Run 연결 유지
+10. Test Plan API 전환 및 Test Run 연결은 후속 Phase로 이동
 
 완료 기준:
 
@@ -1585,7 +1596,7 @@ Status: DONE
 - Test Run Result 일괄 변경 시 DB에 반영된다.
 - 기존 Test Run에 Test Case 추가/삭제 시 DB에 반영된다.
 - 새로고침 후에도 Test Run과 Result 상태가 유지된다.
-- Test Plan에서 연결된 Test Run 요약이 깨지지 않는다.
+- 후속 Test Plan 연계가 추가되어도 현재 Test Run 흐름이 깨지지 않는다.
 - fallback 또는 임시 백업 정책이 명확히 안내된다.
 - npm run build와 npm run lint가 통과한다.
 
@@ -1594,7 +1605,7 @@ Status: DONE
 - TestRun 생성과 TestRunResult 생성이 분리되면 일부만 저장되는 불일치가 생길 수 있다.
 - 기존 localStorage store에서 여러 엔티티를 동시에 저장할 때 상태 업데이트 순서에 주의해야 한다.
 - 실행 대상 테스트 케이스가 많은 경우 생성 모달과 케이스 추가/삭제 drawer가 복잡해질 수 있다.
-- Test Plan과의 연결 유지 정책이 불명확하면 기존 요약 화면이 흔들릴 수 있다.
+- 후속 Test Plan 연계 정책이 불명확하면 기존 요약 화면이 흔들릴 수 있다.
 - localStorage와 API/DB 저장소가 병행되는 동안 데이터 출처가 혼동될 수 있다.
 
 ### Phase 6-3: 프론트엔드 Defect API 전환 및 실패/차단 결과 결함 생성
@@ -1668,6 +1679,30 @@ Status: DONE
 - Test Run Detail에서 결함 생성 버튼이 실패/차단 결과에만 보여야 하므로 조건 렌더링이 중요하다.
 - Command Center/Dashboard 집계가 기존 mock/localStorage와 섞이면 품질 리스크 지표가 흔들릴 수 있다.
 
+### Phase 6-4: Test Plan API 전환
+
+Status: TODO
+
+목표:
+
+- Test Plan 목록/상세/생성/수정/삭제를 API/DB 기준으로 전환한다.
+- 릴리즈/스프린트 테스트 계획과 Test Run 연결을 다룰 수 있게 한다.
+- Test Plan 관련 요약 화면이 있다면 Test Run 요약과 연결 관계를 유지할 수 있게 한다.
+
+이번 Phase에서 구현할 범위:
+
+- Test Plan API client 추가
+- Test Plan DTO mapper 추가
+- Test Plan store API-first 전환
+- Test Plan 목록/상세/생성/수정/삭제 API 연결
+- Test Run 연결 및 요약 반영
+
+이번 Phase에서 제외할 범위:
+
+- Defect/QA Action/기타 도메인 추가 전환
+- OpenAI API 변경
+- 배포 환경 설정
+
 ### Phase 7: 협업 기능
 
 Status: TODO
@@ -1695,7 +1730,7 @@ Status: TODO
 - 요구사항 기반 테스트 케이스 초안 생성
 - AI 기반 테스트 케이스 추천 고도화
 - 실패 결과 요약
-- 이슈 설명 초안 생성
+- 결함 설명 초안 생성
 - 릴리즈 리스크 요약
 - 중복 테스트 케이스 탐지
 
